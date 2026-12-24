@@ -23,6 +23,7 @@ export function Board() {
   const [tab, setTab] = useState<Period | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [receipt, setReceipt] = useState<{ name: string; squares: number[] } | null>(null);
+  const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone?: 'bad' } | null>(null);
   const news = useWinnerParty(board);
 
@@ -102,6 +103,7 @@ export function Board() {
           <Status status={board.status} />
           <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
             <button className="btn btn-sm px-2 lg:hidden" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? 'Fit board' : 'Zoom in'}</button>
+            {board.venmo && <button className="btn btn-sm btn-venmo max-lg:hidden" onClick={() => setPaying(true)}>Pay with Venmo</button>}
             <button className="btn btn-sm" onClick={share}>Share</button>
             <button className="btn btn-sm" onClick={() => window.print()}>Print</button>
             <Link className="btn btn-sm" to={`/tv/${board.slug}`}>TV mode</Link>
@@ -129,6 +131,7 @@ export function Board() {
             <div className={zoom ? 'board-zoom' : ''}>
               <Grid board={board} period={period} selected={picked} person={person} onCell={onCell} />
             </div>
+            {board.venmo && <button className="btn btn-venmo mt-2 w-full lg:hidden" onClick={() => setPaying(true)}>Pay with Venmo</button>}
             <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <PaymentKey board={board} className="text-sm" />
               <p className="min-w-0 text-sm" aria-live="polite">
@@ -212,6 +215,7 @@ export function Board() {
           <button className="btn mt-2 w-full" onClick={() => setReceipt(null)}>{board.venmo ? 'Pay later' : 'Done'}</button>
         </Modal>
       )}
+      {paying && <PayDialog board={board} initial={payer?.id} onClose={() => setPaying(false)} />}
       <PrintSheet board={board} />
     </>
   );
@@ -226,6 +230,28 @@ function PayButton({ board, name, squares }: { board: BoardDetail; name: string;
     <a className="btn btn-venmo w-full" target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, `${board.name}: ${name}, ${what}`)}>
       Pay {money(cents)} with Venmo
     </a>
+  );
+}
+
+/** Reached from the button that is always on the board, so it first asks who is paying. */
+function PayDialog({ board, initial, onClose }: { board: BoardDetail; initial?: number; onClose: () => void }) {
+  const owed = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).map((s) => keyOf(s.row, s.col));
+  const owing = board.participants.filter((p) => owed(p.id).length);
+  const [id, setId] = useState(initial);
+  const who = owing.find((p) => p.id === id);
+  return (
+    <Modal title="Pay with Venmo" onClose={onClose}>
+      {owing.length ? (
+        <label className="mb-4 block"><span className="label">Who's paying?</span>
+          <select className="field" value={who?.id ?? ''} onChange={(e) => setId(Number(e.target.value))}>
+            <option value="" disabled>Pick your name</option>
+            {owing.map((p) => <option key={p.id} value={p.id}>{p.name}, {money(owed(p.id).length * board.priceCents)}</option>)}
+          </select>
+        </label>
+      ) : <p className="mb-4 text-muted">{board.claimed ? 'Every claimed square is paid.' : 'Nobody owes anything yet. Claim squares first, then pay for them here.'}</p>}
+      {who && <PayButton board={board} name={who.name} squares={owed(who.id)} />}
+      <button className="btn mt-2 w-full" onClick={onClose}>Close</button>
+    </Modal>
   );
 }
 

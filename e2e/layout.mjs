@@ -162,6 +162,10 @@ async function flow() {
   const race = await newBoard(game, 'Flow board');
   const [a, b] = await Promise.all([open({ width: 390, height: 844 }, `/b/${race.slug}`), open({ width: 1440, height: 900 }, `/b/${race.slug}`)]);
   const cell = (p, k) => p.locator(`.cell[data-key="${k}"]`);
+  const always = (p) => p.getByRole('button', { name: 'Pay with Venmo' });
+  await always(a).click();
+  check(await a.getByText('Nobody owes anything yet.').isVisible(), 'the pay button is on the board before anyone claims');
+  await a.getByRole('button', { name: 'Close' }).click();
   for (const k of [0, 11, 22]) await cell(a, k).click();
   for (const k of [22, 23]) await cell(b, k).click();
   await a.getByRole('button', { name: /^Claim 3 squares/ }).click();
@@ -174,9 +178,16 @@ async function flow() {
   check(pay.pathname === '/Test-Organizer' && pay.searchParams.get('amount') === '30.00' && pay.searchParams.get('note') === 'Flow board: Ann Lee, squares 1, 12, 23', `the Venmo button fills in the payment (${pay})`);
   await a.screenshot({ path: `${shots}receipt-390.png` });
   await receipt.getByRole('button', { name: 'Pay later' }).click();
+  await a.screenshot({ path: `${shots}pay-390.png` });
   check(await a.getByRole('region', { name: 'Payment' }).getByRole('link', { name: 'Pay $30 with Venmo' }).isVisible(), 'the board keeps offering to pay what is owed');
   check((await cell(a, 0).getAttribute('data-taken')) === '', 'claimed squares show straight away');
   await b.getByText('1 square you picked just got taken.').waitFor();
+  await always(b).click();
+  await b.getByLabel("Who's paying?").selectOption({ label: 'Ann Lee, $30' });
+  const other = new URL(await b.getByRole('dialog').getByRole('link', { name: 'Pay $30 with Venmo' }).getAttribute('href'));
+  check(other.searchParams.get('note') === 'Flow board: Ann Lee, squares 1, 12, 23', 'anyone can pay by picking a name');
+  await b.screenshot({ path: `${shots}pay-1440.png` });
+  await b.getByRole('button', { name: 'Close' }).click();
   check((await cell(b, 22).getAttribute('data-taken')) === '', 'the other browser sees the claim without refreshing');
   check((await cell(b, 23).getAttribute('data-selected')) === '', 'the rest of the other selection survives');
   await b.getByRole('button', { name: '+5 random' }).click();
