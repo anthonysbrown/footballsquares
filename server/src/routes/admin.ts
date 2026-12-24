@@ -24,7 +24,7 @@ const adminBoard = async (boardId: number) => ({
 adminRoutes.get('/overview', async (_req, res) => {
   const [boards, games, teams, settings, owing] = await Promise.all([
     listBoards(pool, true), loadGames(pool), pool.query('SELECT * FROM teams ORDER BY name'),
-    pool.query("SELECT key, value FROM admin_settings WHERE key IN ('site_name','payment_note')"),
+    pool.query("SELECT key, value FROM admin_settings WHERE key IN ('site_name','payment_note','venmo_enabled','venmo_username')"),
     pool.query(
       `SELECT b.id AS "boardId", b.name AS board, p.id, p.name, (count(*) * b.price_cents)::int AS cents
        FROM squares s JOIN boards b ON b.id=s.board_id JOIN participants p ON p.id=s.participant_id
@@ -34,15 +34,19 @@ adminRoutes.get('/overview', async (_req, res) => {
   const s = Object.fromEntries(settings.rows.map((r) => [r.key, r.value]));
   res.json({
     boards, owing: owing.rows, games: [...games.values()], teams: teams.rows.map(teamFromRow),
-    settings: { siteName: s.site_name ?? 'Football Squares', paymentNote: s.payment_note ?? '' },
+    settings: { siteName: s.site_name ?? 'Football Squares', paymentNote: s.payment_note ?? '', venmoEnabled: s.venmo_enabled === 'true', venmoUsername: s.venmo_username ?? '' },
   });
 });
 
 adminRoutes.put('/settings', async (req, res) => {
-  const b = z.object({ siteName: text(60), paymentNote: z.string().trim().max(300) }).parse(req.body);
+  const b = z.object({
+    siteName: text(60), paymentNote: z.string().trim().max(300), venmoEnabled: z.boolean(),
+    venmoUsername: z.string().trim().transform((s) => s.replace(/^@/, ''))
+      .pipe(z.string().regex(/^[\w-]{0,30}$/, 'Enter just your Venmo username, like @Anna-Smith.')),
+  }).refine((s) => !s.venmoEnabled || s.venmoUsername, 'Enter your Venmo username to turn on the button.').parse(req.body);
   await pool.query(
-    `INSERT INTO admin_settings (key, value) VALUES ('site_name',$1),('payment_note',$2)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [b.siteName, b.paymentNote]);
+    `INSERT INTO admin_settings (key, value) VALUES ('site_name',$1),('payment_note',$2),('venmo_enabled',$3),('venmo_username',$4)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [b.siteName, b.paymentNote, String(b.venmoEnabled), b.venmoUsername]);
   res.json(b);
 });
 

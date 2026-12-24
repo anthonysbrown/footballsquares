@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { activePeriod, squareNumber } from '../../../shared/logic.ts';
+import { activePeriod, squareNumber, venmoLink } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, PERIODS, type BoardDetail, type Period } from '../../../shared/types.ts';
 import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
 import { Payouts } from '../components/Payouts.tsx';
@@ -22,6 +22,7 @@ export function Board() {
   const [zoom, setZoom] = useState(false);
   const [tab, setTab] = useState<Period | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [receipt, setReceipt] = useState<{ name: string; squares: number[] } | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone?: 'bad' } | null>(null);
   const news = useWinnerParty(board);
 
@@ -65,6 +66,8 @@ export function Board() {
   };
   const period = tab ?? activePeriod(board.game);
   const shown = board.participants.find((p) => p.id === person);
+  // Whoever is tapped, or else the person who last claimed on this device.
+  const payer = shown ?? board.participants.find((p) => p.name.toLowerCase() === recall().toLowerCase());
   const unpaid = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).length;
   const count = (id: number) => board.squares.filter((s) => s.participantId === id).length;
   const owned = (id: number) => board.squares.filter((s) => s.participantId === id).map((s) => keyOf(s.row, s.col));
@@ -73,12 +76,13 @@ export function Board() {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: board.name, url }).catch(() => {});
     setNotice({ text: (await copy(url)) ? 'Link copied.' : `Copy this link: ${url}` });
   };
-  const claimed = (next: BoardDetail, name: string, n: number) => {
+  const claimed = (next: BoardDetail, name: string, squares: number[]) => {
     setData(next);
     setPicked(new Set());
     setConfirming(false);
     setPerson(next.participants.find((p) => p.name.toLowerCase() === name.toLowerCase())?.id ?? null);
-    setNotice({ text: `You're in. ${plural(n, 'square')} for ${name}${board.priceCents ? `, ${money(n * board.priceCents)} owed` : ''}.${board.paymentNote ? ` ${board.paymentNote}` : ''}` });
+    setNotice(null);
+    setReceipt({ name, squares });
   };
 
   const actions = (
@@ -135,6 +139,13 @@ export function Board() {
           </div>
 
           <aside className="min-w-0 space-y-4">
+            {board.venmo && payer && unpaid(payer.id) > 0 && (
+              <section className="card p-4" aria-label="Payment">
+                <p className="mb-3"><b>{payer.name}</b> has {money(unpaid(payer.id) * board.priceCents)} unpaid</p>
+                <PayButton board={board} name={payer.name} squares={board.squares.filter((s) => s.participantId === payer.id && !s.paid).map((s) => keyOf(s.row, s.col))} />
+                <p className="mt-2 text-sm text-muted">Already sent it? Squares turn green once the organizer marks them paid.</p>
+              </section>
+            )}
             {board.leading && (
               <section className="card border-flag p-4">
                 <p className="text-sm text-muted">Winning right now ({PERIOD_LABEL[board.leading.period].toLowerCase()})</p>
@@ -192,14 +203,35 @@ export function Board() {
         </div>
       )}
       {confirming && picked.size > 0 && <ClaimDialog board={board} picked={picked} onClose={() => setConfirming(false)} onDone={claimed} onConflict={reload} />}
+      {receipt && (
+        <Modal title="You're in" onClose={() => setReceipt(null)}>
+          <p className="mb-4"><b>{receipt.name}</b>: {plural(receipt.squares.length, 'square')} ({listNumbers(receipt.squares)})</p>
+          {board.priceCents > 0 && <p className="mb-4">To pay <b className="num text-3xl">{money(receipt.squares.length * board.priceCents)}</b></p>}
+          {board.paymentNote && <p className="mb-4 break-words text-muted">{board.paymentNote}</p>}
+          {board.venmo && <PayButton board={board} name={receipt.name} squares={receipt.squares} />}
+          <button className="btn mt-2 w-full" onClick={() => setReceipt(null)}>{board.venmo ? 'Pay later' : 'Done'}</button>
+        </Modal>
+      )}
       <PrintSheet board={board} />
     </>
   );
 }
 
+function PayButton({ board, name, squares }: { board: BoardDetail; name: string; squares: number[] }) {
+  if (!board.venmo) return null;
+  const cents = squares.length * board.priceCents;
+  // The note says who paid for what, so payments can be matched up. Long lists become a count.
+  const what = squares.length > 12 ? plural(squares.length, 'square') : `square${squares.length === 1 ? '' : 's'} ${listNumbers(squares)}`;
+  return (
+    <a className="btn btn-venmo w-full" target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, `${board.name}: ${name}, ${what}`)}>
+      Pay {money(cents)} with Venmo
+    </a>
+  );
+}
+
 function ClaimDialog({ board, picked, onClose, onDone, onConflict }: {
   board: BoardDetail; picked: ReadonlySet<number>; onClose: () => void;
-  onDone: (b: BoardDetail, name: string, n: number) => void; onConflict: () => void;
+  onDone: (b: BoardDetail, name: string, squares: number[]) => void; onConflict: () => void;
 }) {
   const [name, setName] = useState(recall);
   const [busy, setBusy] = useState(false);
@@ -216,7 +248,7 @@ function ClaimDialog({ board, picked, onClose, onDone, onConflict }: {
       const squares = [...picked].map((k) => ({ row: Math.floor(k / 10), col: k % 10 }));
       const next = await api<BoardDetail>('POST', `/boards/${board.slug}/claims`, { name: clean, squares });
       remember(clean);
-      onDone(next, clean, squares.length);
+      onDone(next, clean, [...picked]);
     } catch (err) {
       setError((err as ApiError).message);
       setBusy(false);

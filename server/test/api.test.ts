@@ -253,6 +253,19 @@ describe('administration', () => {
     expect(data).toContain(`"'=HYPERLINK(""x"")",`);
     expect(data).toContain('1,10.00,0.00,10.00,Unpaid,1,');
   });
+  it('shows the Venmo username on paid boards only while it is switched on', async () => {
+    const [paid, free] = [await makeBoard(), await makeBoard({ priceCents: 0 })];
+    const save = (over: object) => call('PUT', '/api/admin/settings', { siteName: 'Squares', paymentNote: '', venmoEnabled: true, venmoUsername: '@Anna-Smith', ...over });
+    const venmo = async (b: BoardDetail) => (await call('GET', `/api/boards/${b.slug}`, undefined, false)).data.venmo;
+    expect(await venmo(paid)).toBeNull();
+    expect((await save({})).status).toBe(200);
+    expect([await venmo(paid), await venmo(free)]).toEqual(['Anna-Smith', null]);
+    expect((await save({ venmoUsername: '' })).status).toBe(400);
+    expect((await save({ venmoUsername: 'evil.com/x?' })).status).toBe(400);
+    await save({ venmoEnabled: false });
+    expect(await venmo(paid)).toBeNull();
+    expect((await call('GET', '/api/admin/overview')).data.settings).toMatchObject({ venmoEnabled: false, venmoUsername: 'Anna-Smith' });
+  });
   it('refuses percentages over 100', async () => {
     expect((await call('POST', '/api/admin/boards', boardBody(game.id, { payouts: [{ period: 'q1', kind: 'standard', value: 10001 }] }))).status).toBe(400);
   });

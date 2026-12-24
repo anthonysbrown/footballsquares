@@ -49,6 +49,8 @@ export interface BoardDetail extends BoardSummary {
   winners: Winner[];
   leading: (Cell & { period: Period; name: string | null }) | null;
   paymentNote: string;
+  /** Venmo username to pay, or null when the button is off. */
+  venmo: string | null;
 }
 export interface AdminParticipant extends BoardParticipant {
   squares: number; paidSquares: number;
@@ -57,5 +59,5 @@ export interface AdminBoard { board: BoardDetail; people: AdminParticipant[] }
 export interface Owing { boardId: number; board: string; id: number; name: string; cents: number }
 export interface Overview {
   boards: BoardSummary[]; games: Game[]; teams: Team[]; owing: Owing[];
-  settings: { siteName: string; paymentNote: string };
+  settings: { siteName: string; paymentNote: string; venmoEnabled: boolean; venmoUsername: string };
 }

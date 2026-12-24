@@ -69,6 +69,7 @@ const open = async (viewport, path, opts = {}) => {
   return page;
 };
 
+let restore = async () => {};
 let upcoming, live, sale, quarter, full;
 async function fixtures() {
   upcoming = await newGame('Layout test: upcoming');
@@ -154,6 +155,9 @@ async function print(b, name) {
 }
 
 async function flow() {
+  const { settings } = await call('GET', '/admin/overview');
+  await call('PUT', '/admin/settings', { ...settings, venmoEnabled: true, venmoUsername: 'Test-Organizer' });
+  restore = () => call('PUT', '/admin/settings', settings);
   const game = await newGame('Flow test');
   const race = await newBoard(game, 'Flow board');
   const [a, b] = await Promise.all([open({ width: 390, height: 844 }, `/b/${race.slug}`), open({ width: 1440, height: 900 }, `/b/${race.slug}`)]);
@@ -164,7 +168,13 @@ async function flow() {
   await a.getByLabel('Your name').fill('Ann Lee');
   await a.screenshot({ path: `${shots}claim-390.png` });
   await a.getByRole('button', { name: 'Confirm' }).click();
-  await a.getByText("You're in.").waitFor();
+  const receipt = a.getByRole('dialog', { name: "You're in" });
+  await receipt.waitFor();
+  const pay = new URL(await receipt.getByRole('link', { name: 'Pay $30 with Venmo' }).getAttribute('href'));
+  check(pay.pathname === '/Test-Organizer' && pay.searchParams.get('amount') === '30.00' && pay.searchParams.get('note') === 'Flow board: Ann Lee, squares 1, 12, 23', `the Venmo button fills in the payment (${pay})`);
+  await a.screenshot({ path: `${shots}receipt-390.png` });
+  await receipt.getByRole('button', { name: 'Pay later' }).click();
+  check(await a.getByRole('region', { name: 'Payment' }).getByRole('link', { name: 'Pay $30 with Venmo' }).isVisible(), 'the board keeps offering to pay what is owed');
   check((await cell(a, 0).getAttribute('data-taken')) === '', 'claimed squares show straight away');
   await b.getByText('1 square you picked just got taken.').waitFor();
   check((await cell(b, 22).getAttribute('data-taken')) === '', 'the other browser sees the claim without refreshing');
@@ -176,7 +186,7 @@ async function flow() {
   check(await b.getByText('already on this board').isVisible(), 'a repeated name is pointed out');
   await b.getByLabel('Your name').fill('Bo Diaz');
   await b.getByRole('button', { name: 'Confirm' }).click();
-  await b.getByText("You're in.").waitFor();
+  await b.getByRole('button', { name: 'Pay later' }).click();
   await a.getByText('Ann Lee has 3 squares (1, 12, 23), 3 unpaid').waitFor();
   await cell(a, 0).click();
   await cell(a, 11).click();
@@ -189,6 +199,7 @@ async function flow() {
   await call('PATCH', `/admin/boards/${race.id}/people/${people.find((p) => p.name === 'Ann Lee').id}`, { paid: true });
   await b.waitForFunction(() => document.querySelector('.cell[data-key="0"]').dataset.money === 'paid');
   await b.waitForTimeout(300); // let the color finish fading
+  await a.getByRole('region', { name: 'Payment' }).waitFor({ state: 'detached' });
   const green = await color();
   check(red[0] > red[1] && green[1] > green[0], `squares turn from red to green when paid (${red} to ${green})`);
 
@@ -281,6 +292,7 @@ try {
   check(false, err.message);
 } finally {
   await browser.close();
+  await restore();
   for (const b of boards) await call('DELETE', `/admin/boards/${b}`);
   for (const g of games) await call('DELETE', `/admin/games/${g}`);
 }

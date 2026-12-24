@@ -55,7 +55,9 @@ const loadPayouts = async (db: Db, id: number): Promise<Payout[]> =>
 /** Pass a slug for the public view (hidden boards read as missing) or an id for the admin view. */
 export async function loadBoard(db: Db, key: { slug: string } | { id: number }, admin = false): Promise<BoardDetail> {
   const { rows: [b] } = await db.query(
-    `SELECT b.*, (SELECT value FROM admin_settings WHERE key='payment_note') AS payment_note
+    `SELECT b.*, (SELECT value FROM admin_settings WHERE key='payment_note') AS payment_note,
+            (SELECT u.value FROM admin_settings u JOIN admin_settings e ON e.key='venmo_enabled' AND e.value='true'
+             WHERE u.key='venmo_username') AS venmo
      FROM boards b WHERE ${'slug' in key ? 'slug' : 'id'} = $1`, ['slug' in key ? key.slug : key.id]);
   if (!b || (!b.visible && !admin)) throw new HttpError(404, 'That board was not found.');
   const squares = (await db.query(
@@ -88,7 +90,7 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
     ...summary(b, game, admin),
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,
     claimable: !reason, closedReason: reason,
-    squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '',
+    squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '', venmo: b.price_cents > 0 ? b.venmo || null : null,
   };
 }
 
