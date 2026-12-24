@@ -26,7 +26,7 @@ export function Settings({ data, reload }: { data: Overview; reload: () => Promi
             <label className="flex min-h-9 items-center gap-3 font-semibold"><input type="checkbox" className="size-5 accent-flag" checked={f.venmoEnabled} onChange={(e) => setF({ ...f, venmoEnabled: e.target.checked })} />Show a “Pay with Venmo” button</label>
             <label className="block"><span className="label">Your Venmo username</span><input className="field" maxLength={31} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="@Anna-Smith" value={f.venmoUsername} onChange={(e) => setF({ ...f, venmoUsername: e.target.value })} /></label>
             {f.venmoUsername.trim() && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={venmoLink(f.venmoUsername.trim().replace(/^@/, ''), 100, 'Test')}>Try the link ($1)</a>}
-            <p className="text-sm text-muted">Players see it after claiming, and whenever they owe you. Venmo doesn't tell this site who paid, so check Venmo and mark people paid yourself.</p>
+            <p className="text-sm text-muted">It's always on the board. Tapping a name fills in what that person owes. Venmo doesn't tell this site who paid, so check Venmo and mark people paid yourself.</p>
           </fieldset>
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
           <button className="btn btn-go">Save</button>

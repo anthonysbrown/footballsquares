@@ -23,7 +23,6 @@ export function Board() {
   const [tab, setTab] = useState<Period | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [receipt, setReceipt] = useState<{ name: string; squares: number[] } | null>(null);
-  const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone?: 'bad' } | null>(null);
   const news = useWinnerParty(board);
 
@@ -67,10 +66,9 @@ export function Board() {
   };
   const period = tab ?? activePeriod(board.game);
   const shown = board.participants.find((p) => p.id === person);
-  // Whoever is tapped, or else the person who last claimed on this device.
-  const payer = shown ?? board.participants.find((p) => p.name.toLowerCase() === recall().toLowerCase());
   const unpaid = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).length;
   const count = (id: number) => board.squares.filter((s) => s.participantId === id).length;
+  const owing = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).map((s) => keyOf(s.row, s.col));
   const owned = (id: number) => board.squares.filter((s) => s.participantId === id).map((s) => keyOf(s.row, s.col));
   const share = async () => {
     const url = `${location.origin}/b/${board.slug}`;
@@ -103,7 +101,7 @@ export function Board() {
           <Status status={board.status} />
           <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
             <button className="btn btn-sm px-2 lg:hidden" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? 'Fit board' : 'Zoom in'}</button>
-            {board.venmo && <button className="btn btn-sm btn-venmo max-lg:hidden" onClick={() => setPaying(true)}>Pay with Venmo</button>}
+            <PayButton board={board} name={shown?.name} squares={shown && owing(shown.id)} className="btn-sm max-lg:hidden" />
             <button className="btn btn-sm" onClick={share}>Share</button>
             <button className="btn btn-sm" onClick={() => window.print()}>Print</button>
             <Link className="btn btn-sm" to={`/tv/${board.slug}`}>TV mode</Link>
@@ -131,7 +129,7 @@ export function Board() {
             <div className={zoom ? 'board-zoom' : ''}>
               <Grid board={board} period={period} selected={picked} person={person} onCell={onCell} />
             </div>
-            {board.venmo && <button className="btn btn-venmo mt-2 w-full lg:hidden" onClick={() => setPaying(true)}>Pay with Venmo</button>}
+            <PayButton board={board} name={shown?.name} squares={shown && owing(shown.id)} className="mt-2 w-full lg:hidden" />
             <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <PaymentKey board={board} className="text-sm" />
               <p className="min-w-0 text-sm" aria-live="polite">
@@ -142,13 +140,6 @@ export function Board() {
           </div>
 
           <aside className="min-w-0 space-y-4">
-            {board.venmo && payer && unpaid(payer.id) > 0 && (
-              <section className="card p-4" aria-label="Payment">
-                <p className="mb-3"><b>{payer.name}</b> has {money(unpaid(payer.id) * board.priceCents)} unpaid</p>
-                <PayButton board={board} name={payer.name} squares={board.squares.filter((s) => s.participantId === payer.id && !s.paid).map((s) => keyOf(s.row, s.col))} />
-                <p className="mt-2 text-sm text-muted">Already sent it? Squares turn green once the organizer marks them paid.</p>
-              </section>
-            )}
             {board.leading && (
               <section className="card border-flag p-4">
                 <p className="text-sm text-muted">Winning right now ({PERIOD_LABEL[board.leading.period].toLowerCase()})</p>
@@ -180,12 +171,14 @@ export function Board() {
             {board.participants.length > 0 && (
               <section className="card p-4">
                 <h2 className="mb-2 text-2xl">Who's in</h2>
+                {board.venmo && <p className="mb-2 text-sm text-muted">Tap a name to fill in what they owe on the Venmo button.</p>}
                 <ul className="grid grid-cols-2 gap-x-4 lg:grid-cols-1 xl:grid-cols-2">
                   {board.participants.map((p) => (
                     <li key={p.id}>
                       <button aria-pressed={p.id === person} onClick={() => setPerson(p.id === person ? null : p.id)} className={`flex min-h-9 w-full items-center justify-between gap-2 rounded px-1.5 text-left hover:bg-turf-2 ${p.id === person ? 'bg-turf-2 font-bold' : ''}`}>
                         <span className="truncate">{p.name}</span><span className="text-muted">{count(p.id)}</span>
                       </button>
+                      {p.id === person && unpaid(p.id) > 0 && <PayButton board={board} name={p.name} squares={owing(p.id)} className="btn-sm my-1 w-full px-1" short />}
                     </li>
                   ))}
                 </ul>
@@ -211,47 +204,25 @@ export function Board() {
           <p className="mb-4"><b>{receipt.name}</b>: {plural(receipt.squares.length, 'square')} ({listNumbers(receipt.squares)})</p>
           {board.priceCents > 0 && <p className="mb-4">To pay <b className="num text-3xl">{money(receipt.squares.length * board.priceCents)}</b></p>}
           {board.paymentNote && <p className="mb-4 break-words text-muted">{board.paymentNote}</p>}
-          {board.venmo && <PayButton board={board} name={receipt.name} squares={receipt.squares} />}
+          <PayButton board={board} name={receipt.name} squares={receipt.squares} className="w-full" />
           <button className="btn mt-2 w-full" onClick={() => setReceipt(null)}>{board.venmo ? 'Pay later' : 'Done'}</button>
         </Modal>
       )}
-      {paying && <PayDialog board={board} initial={payer?.id} onClose={() => setPaying(false)} />}
       <PrintSheet board={board} />
     </>
   );
 }
 
-function PayButton({ board, name, squares }: { board: BoardDetail; name: string; squares: number[] }) {
+/** Opens Venmo. With a person who owes, the amount and squares are filled in; otherwise the payer types the amount. */
+function PayButton({ board, name, squares = [], className, short }: { board: BoardDetail; name?: string; squares?: number[]; className: string; short?: boolean }) {
   if (!board.venmo) return null;
-  const cents = squares.length * board.priceCents;
+  const cents = name && squares.length ? squares.length * board.priceCents : null;
   // The note says who paid for what, so payments can be matched up. Long lists become a count.
   const what = squares.length > 12 ? plural(squares.length, 'square') : `square${squares.length === 1 ? '' : 's'} ${listNumbers(squares)}`;
   return (
-    <a className="btn btn-venmo w-full" target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, `${board.name}: ${name}, ${what}`)}>
-      Pay {money(cents)} with Venmo
+    <a className={`btn btn-venmo ${className}`} target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, cents ? `${board.name}: ${name}, ${what}` : board.name)}>
+      Pay {cents ? `${money(cents)} ` : ''}{short ? '' : 'with Venmo'}
     </a>
-  );
-}
-
-/** Reached from the button that is always on the board, so it first asks who is paying. */
-function PayDialog({ board, initial, onClose }: { board: BoardDetail; initial?: number; onClose: () => void }) {
-  const owed = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).map((s) => keyOf(s.row, s.col));
-  const owing = board.participants.filter((p) => owed(p.id).length);
-  const [id, setId] = useState(initial);
-  const who = owing.find((p) => p.id === id);
-  return (
-    <Modal title="Pay with Venmo" onClose={onClose}>
-      {owing.length ? (
-        <label className="mb-4 block"><span className="label">Who's paying?</span>
-          <select className="field" value={who?.id ?? ''} onChange={(e) => setId(Number(e.target.value))}>
-            <option value="" disabled>Pick your name</option>
-            {owing.map((p) => <option key={p.id} value={p.id}>{p.name}, {money(owed(p.id).length * board.priceCents)}</option>)}
-          </select>
-        </label>
-      ) : <p className="mb-4 text-muted">{board.claimed ? 'Every claimed square is paid.' : 'Nobody owes anything yet. Claim squares first, then pay for them here.'}</p>}
-      {who && <PayButton board={board} name={who.name} squares={owed(who.id)} />}
-      <button className="btn mt-2 w-full" onClick={onClose}>Close</button>
-    </Modal>
   );
 }
 

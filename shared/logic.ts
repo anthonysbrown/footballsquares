@@ -4,11 +4,11 @@ import type { Axes, Cell, Game, Kind, NumberMode, Numbers, Payout, PayoutType, P
 export const squareNumber = (row: number, col: number) => row * 10 + col + 1;
 
 /**
- * Opens Venmo with the amount and note filled in. The payer can still change both, and
+ * Opens Venmo with the note and, if known, the amount filled in. The payer can change both, and
  * Venmo never reports back, so the admin marks people paid.
  */
-export function venmoLink(username: string, cents: number, note: string) {
-  const q = Object.entries({ txn: 'pay', amount: (cents / 100).toFixed(2), note }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+export function venmoLink(username: string, cents: number | null, note: string) {
+  const q = Object.entries({ txn: 'pay', ...(cents === null ? {} : { amount: (cents / 100).toFixed(2) }), note }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
   return `https://venmo.com/${encodeURIComponent(username)}?${q.join('&')}`;
 }
 

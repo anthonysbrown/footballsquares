@@ -19,6 +19,7 @@ describe('winning squares', () => {
     const url = new URL(venmoLink('Anna-Smith', 3050, '$10 & up: Al, squares 1, 2'));
     expect(url.origin + url.pathname).toBe('https://venmo.com/Anna-Smith');
     expect(Object.fromEntries(url.searchParams)).toEqual({ txn: 'pay', amount: '30.50', note: '$10 & up: Al, squares 1, 2' });
+    expect(new URL(venmoLink('A', null, 'Board')).searchParams.has('amount')).toBe(false);
     expect(url.href).not.toContain('+'); // Venmo shows a plus sign literally
   });
   it('treats overtime as heading for the final payout', () => {
