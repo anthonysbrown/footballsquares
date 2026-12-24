@@ -101,7 +101,7 @@ export function Board() {
           <Status status={board.status} />
           <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
             <button className="btn btn-sm px-2 lg:hidden" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? 'Fit board' : 'Zoom in'}</button>
-            <PayButton board={board} name={shown?.name} squares={shown && owing(shown.id)} className="btn-sm max-lg:hidden" />
+            <PayButton board={board} name={shown?.name} squares={shown && owing(shown.id)} className="btn-sm max-w-80 max-lg:hidden" />
             <button className="btn btn-sm" onClick={share}>Share</button>
             <button className="btn btn-sm" onClick={() => window.print()}>Print</button>
             <Link className="btn btn-sm" to={`/tv/${board.slug}`}>TV mode</Link>
@@ -178,7 +178,7 @@ export function Board() {
                       <button aria-pressed={p.id === person} onClick={() => setPerson(p.id === person ? null : p.id)} className={`flex min-h-9 w-full items-center justify-between gap-2 rounded px-1.5 text-left hover:bg-turf-2 ${p.id === person ? 'bg-turf-2 font-bold' : ''}`}>
                         <span className="truncate">{p.name}</span><span className="text-muted">{count(p.id)}</span>
                       </button>
-                      {p.id === person && unpaid(p.id) > 0 && <PayButton board={board} name={p.name} squares={owing(p.id)} className="btn-sm my-1 w-full px-1" short />}
+                      {p.id === person && unpaid(p.id) > 0 && <PayButton board={board} name={p.name} squares={owing(p.id)} className="btn-sm my-1 w-full px-2" />}
                     </li>
                   ))}
                 </ul>
@@ -214,14 +214,14 @@ export function Board() {
 }
 
 /** Opens Venmo. With a person who owes, the amount and squares are filled in; otherwise the payer types the amount. */
-function PayButton({ board, name, squares = [], className, short }: { board: BoardDetail; name?: string; squares?: number[]; className: string; short?: boolean }) {
+function PayButton({ board, name, squares = [], className }: { board: BoardDetail; name?: string; squares?: number[]; className: string }) {
   if (!board.venmo) return null;
   const cents = name && squares.length ? squares.length * board.priceCents : null;
   // The note says who paid for what, so payments can be matched up. Long lists become a count.
   const what = squares.length > 12 ? plural(squares.length, 'square') : `square${squares.length === 1 ? '' : 's'} ${listNumbers(squares)}`;
   return (
-    <a className={`btn btn-venmo ${className}`} target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, cents ? `${board.name}: ${name}, ${what}` : board.name)}>
-      Pay {cents ? `${money(cents)} ` : ''}{short ? '' : 'with Venmo'}
+    <a className={`btn btn-venmo py-1 text-center leading-tight whitespace-normal wrap-anywhere ${className}`} target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, cents ? `${board.name}: ${name}, ${what}` : board.name)}>
+      {cents ? `Venmo ${money(cents)} for ${name}` : 'Pay with Venmo'}
     </a>
   );
 }
