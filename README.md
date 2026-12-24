@@ -41,7 +41,7 @@ Later pushes to the branch deploy automatically. Boards live in PostgreSQL, so d
 
 ## Running a pool
 
-1. **Games**: add the game by hand, or use **Find on ESPN** for automatic scores. If the teams are not known yet, use AFC and NFC Champion and change them later.
+1. **Games**: add the game by hand, or use **Find on ESPN** for automatic scores. You can add the Super Bowl before the teams are known: ESPN games fill the teams in by themselves, and for games added by hand use AFC and NFC Champion and change them later.
 2. **Boards > New board**: set the price, payouts and number style. **Duplicate** makes the $5, $10, $20 and $50 versions.
 3. **Publish**, then send friends the board link.
 4. Mark people paid as money arrives. If someone who has paid takes more squares, only the new ones show as owed.

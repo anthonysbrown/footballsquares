@@ -173,6 +173,32 @@ describe('scoring', () => {
   });
 });
 
+describe('ESPN games', () => {
+  it('accepts a game with undecided teams, then fills them in without moving squares', async () => {
+    const side = (homeAway: string, abbreviation: string, id: string) => ({ homeAway, score: '0', team: { id, abbreviation, displayName: `Team ${abbreviation}` } });
+    let sides = [side('home', 'TBD', '-1'), side('away', 'TBD', '-2')];
+    const date = new Date(Date.now() + 864e5).toISOString();
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: any, init: any) => (String(url).includes('espn.com')
+      ? Response.json({ events: [{ id: '9', name: 'TBD at TBD', date, competitions: [{ notes: [{ headline: 'Super Bowl' }], competitors: sides, status: { period: 0, type: { state: 'pre', name: 'STATUS_SCHEDULED' } } }] }] })
+      : real(url, init))) as typeof fetch;
+    try {
+      const { status, data } = await call('POST', '/api/admin/espn/import', { league: 'nfl', eventId: '9', kickoffAt: date, gameId: null });
+      expect(status).toBe(201);
+      expect(data).toMatchObject({ name: 'Super Bowl', syncError: null, home: { abbr: 'HOME' }, away: { abbr: 'AWAY' } });
+      game = data;
+      const b = await makeBoard();
+      await claim(b.slug, 'Ann', [{ row: 2, col: 3 }]);
+      sides = [side('home', 'SF', '25'), side('away', 'KC', '12')];
+      const after = (await call('PUT', `/api/admin/games/${data.id}/source`, { source: 'espn' })).data;
+      expect(after).toMatchObject({ syncError: null, home: { name: 'San Francisco 49ers' }, away: { name: 'Kansas City Chiefs' } });
+      expect((await call('GET', `/api/boards/${b.slug}`)).data.squares).toMatchObject([{ row: 2, col: 3 }]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});
+
 describe('administration', () => {
   it('requires sign-in for every admin route', async () => {
     for (const [m, u] of [['GET', '/overview'], ['POST', '/boards'], ['DELETE', '/boards/1'], ['PUT', `/games/${game.id}/score`], ['GET', '/boards/1/export.csv']]) {

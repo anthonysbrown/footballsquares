@@ -5,7 +5,7 @@ import { PERIODS } from '../../../shared/types.ts';
 import { requireAdmin } from '../auth.ts';
 import { assignSquares, listBoards, loadBoard, loadPeople, lockBoard, makeSlug, randomize, recomputeWinners } from '../boards.ts';
 import { pool, tx, type Db } from '../db.ts';
-import { fetchEvents, findEvent, LEAGUES, syncGame, type EspnEvent, type EspnTeam } from '../espn.ts';
+import { fetchEvents, findEvent, LEAGUES, syncGame, upsertTeam } from '../espn.ts';
 import { checkScoreOrder, loadGames, saveScore, teamFromRow } from '../games.ts';
 import { HttpError } from '../http.ts';
 import { cells, personName } from './public.ts';
@@ -325,21 +325,13 @@ adminRoutes.get('/espn', async (req, res) => {
   res.json(await events(() => fetchEvents(q.league, q.date.replaceAll('-', ''))));
 });
 
-async function upsertTeam(c: Db, t: EspnTeam, e: EspnEvent): Promise<number> {
-  const key = e.league === 'nfl' ? `nfl:${t.abbr}` : `${e.league}:${t.id}`;
-  const { rows } = await c.query(
-    `INSERT INTO teams (name, abbr, color, alt_color, logo_url, espn_key) VALUES ($1,$2,$3,$4,$5,$6)
-     ON CONFLICT (espn_key) DO UPDATE SET espn_key=EXCLUDED.espn_key RETURNING id`, [t.name, t.abbr.slice(0, 5), t.color, t.altColor, t.logoUrl, key]);
-  return rows[0].id;
-}
-
 /** Creates a game from an ESPN listing, or connects an existing game to it. */
 adminRoutes.post('/espn/import', async (req, res) => {
   const b = z.object({ league: z.enum(LEAGUES), eventId: z.string().max(20), kickoffAt: z.iso.datetime(), gameId: z.int().positive().nullable() }).parse(req.body);
   const e = await events(() => findEvent(b.league, b.eventId, b.kickoffAt));
   const gameId = await tx(async (c) => {
-    const home = await upsertTeam(c, e.home, e);
-    const away = await upsertTeam(c, e.away, e);
+    const home = await upsertTeam(c, e.home, e.league, 'home');
+    const away = await upsertTeam(c, e.away, e.league, 'away');
     if (b.gameId) {
       const { rows: [g] } = await c.query('SELECT * FROM games WHERE id=$1 FOR UPDATE', [b.gameId]);
       if (!g) throw new HttpError(404, 'Game not found.');
