@@ -25,4 +25,5 @@ services:
 databases:
   - name: football-squares-db
     plan: basic-256mb # do not use "free": Render deletes free databases about a month after creation
+    diskSizeGB: 1 # plenty for this app; it can grow later but never shrink
     ipAllowList: [] # reachable only from your Render services
