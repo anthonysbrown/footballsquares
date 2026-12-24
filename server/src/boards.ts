@@ -88,8 +88,7 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
     ...summary(b, game, admin),
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,
     claimable: !reason, closedReason: reason,
-    squares: squares.map(({ row, col, participantId }) => ({ row, col, participantId })),
-    participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '',
+    squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '',
   };
 }
 

@@ -1,5 +1,5 @@
 import { memo, useRef, type KeyboardEvent } from 'react';
-import { axesFor } from '../../../shared/logic.ts';
+import { axesFor, squareNumber } from '../../../shared/logic.ts';
 import type { BoardDetail, Period, Winner } from '../../../shared/types.ts';
 import { gameColors, inkOn } from '../lib.ts';
 
@@ -22,7 +22,7 @@ export const Grid = memo(function Grid({ board, period, selected, person, onCell
   const { home, away } = board.game;
   const colors = gameColors(home, away);
   const axes = axesFor(board.numbers, board.numberMode, period);
-  const owners = new Map(board.squares.map((s) => [keyOf(s.row, s.col), s.participantId]));
+  const claims = new Map(board.squares.map((s) => [keyOf(s.row, s.col), s]));
   const people = new Map(board.participants.map((p) => [p.id, p]));
   const won = new Map<number, Winner[]>();
   for (const w of board.winners) won.set(keyOf(w.row, w.col), [...(won.get(keyOf(w.row, w.col)) ?? []), w]);
@@ -52,15 +52,18 @@ export const Grid = memo(function Grid({ board, period, selected, person, onCell
         ))}
         {TEN.flatMap((r) => TEN.map((c) => {
           const k = keyOf(r, c);
-          const owner = people.get(owners.get(k) ?? -1);
+          const claim = claims.get(k);
+          const owner = claim && people.get(claim.participantId);
+          const money = owner && board.priceCents > 0 ? (claim.paid ? 'paid' : 'unpaid') : undefined;
+          const number = squareNumber(r, c);
           const wins = won.get(k);
           const isSelected = selected?.has(k);
-          const place = axes ? `${home.abbr} ${axes.home[c]}, ${away.abbr} ${axes.away[r]}` : `Row ${r + 1}, column ${c + 1}`;
-          const label = `${place}: ${owner ? owner.name : isSelected ? 'selected' : 'available'}${wins ? `, winner ${wins.map(tag).join(' and ')}` : ''}`;
+          const place = `Square ${number}` + (axes ? `, ${home.abbr} ${axes.home[c]}, ${away.abbr} ${axes.away[r]}` : '');
+          const label = `${place}: ${owner ? owner.name + (money ? `, ${money}` : '') : isSelected ? 'selected' : 'available'}${wins ? `, winner ${wins.map(tag).join(' and ')}` : ''}`;
           const props = {
             className: 'cell', style: { gridRow: r + 3, gridColumn: c + 3 }, 'data-key': k,
             'data-stripe': c % 2 ? '' : undefined, 'data-mid-x': c === 4 ? '' : undefined, 'data-mid-y': r === 4 ? '' : undefined,
-            'data-taken': owner ? '' : undefined, 'data-selected': isSelected ? '' : undefined,
+            'data-taken': owner ? '' : undefined, 'data-money': money, 'data-selected': isSelected ? '' : undefined,
             'data-person': owner && owner.id === person ? '' : undefined, 'data-won': wins ? '' : undefined,
             'data-leading': lead?.row === r && lead.col === c ? '' : undefined,
           };
@@ -68,7 +71,7 @@ export const Grid = memo(function Grid({ board, period, selected, person, onCell
             <>
               {wins && <span className="tag">{wins.map(tag).join(' ')}</span>}
               {owner && <span className="who"><span className="short">{owner.initials}</span><span className="full">{owner.name}</span></span>}
-              {!owner && isSelected && <span aria-hidden>✓</span>}
+              <span className="no">{number}</span>
             </>
           );
           return onCell
@@ -79,3 +82,15 @@ export const Grid = memo(function Grid({ board, period, selected, person, onCell
     </div>
   );
 });
+
+/** Explains the payment colors. Free boards have none. */
+export function PaymentKey({ board, className = '' }: { board: BoardDetail; className?: string }) {
+  if (!board.priceCents || !board.claimed) return null;
+  const paid = board.squares.filter((s) => s.paid).length;
+  return (
+    <p className={`flex items-center gap-[1em] ${className}`}>
+      <span className="flex items-center gap-[0.4em]"><i className="key key-paid" />Paid {paid}</span>
+      <span className="flex items-center gap-[0.4em]"><i className="key key-unpaid" />Unpaid {board.claimed - paid}</span>
+    </p>
+  );
+}

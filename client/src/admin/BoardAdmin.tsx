@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { activePeriod } from '../../../shared/logic.ts';
 import type { AdminBoard, AdminParticipant, Overview } from '../../../shared/types.ts';
-import { Grid, keyOf } from '../components/Grid.tsx';
+import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
 import { Payouts } from '../components/Payouts.tsx';
 import { copy, Loading, Modal, Notice, Status, useConfirm } from '../components/ui.tsx';
 import { api, ApiError, money, plural, usePoll } from '../lib.ts';
@@ -101,6 +101,7 @@ export function BoardAdmin({ overview, reloadOverview }: { overview: Overview; r
           <h2 className="mb-1 text-3xl">Squares</h2>
           <p className="mb-3 text-muted">Pick any squares, then assign or free them.</p>
           <Grid board={board} period={activePeriod(board.game)} selected={picked} onCell={(r, c) => setPicked((old) => { const n = new Set(old); if (!n.delete(keyOf(r, c))) n.add(keyOf(r, c)); return n; })} />
+          <PaymentKey board={board} className="mt-2 text-sm" />
           {picked.size > 0 && (
             <form onSubmit={onAssign} className="sticky bottom-2 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-lg border-2 border-chalk bg-turf p-3">
               <b className="w-full">{plural(picked.size, 'square')} picked</b>

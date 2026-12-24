@@ -1,5 +1,8 @@
 import type { Axes, Cell, Game, Kind, NumberMode, Numbers, Payout, PayoutType, Period, Score } from './types.ts';
 
+/** Squares are numbered 1 to 100, left to right and top to bottom. */
+export const squareNumber = (row: number, col: number) => row * 10 + col + 1;
+
 /** The numbers in force for a period, whether the board draws once or per quarter. */
 export function axesFor(numbers: Numbers | null, mode: NumberMode, period: Period): Axes | null {
   return numbers?.[mode === 'single' ? 'all' : period] ?? null;

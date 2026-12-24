@@ -42,7 +42,7 @@ export interface BoardParticipant { id: number; name: string; initials: string }
 export interface BoardDetail extends BoardSummary {
   numberMode: NumberMode; payoutType: PayoutType; reverseEnabled: boolean; notes: string;
   claimable: boolean; closedReason: string | null;
-  squares: (Cell & { participantId: number })[];
+  squares: (Cell & { participantId: number; paid: boolean })[];
   participants: BoardParticipant[];
   numbers: Numbers | null;
   payouts: Payout[];

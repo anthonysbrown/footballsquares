@@ -77,6 +77,10 @@ async function fixtures() {
     newBoard(upcoming, 'Open board'), newBoard(live, 'Quarter numbers', { numberMode: 'quarter' }), newBoard(live, 'Full board with quite a long name'),
   ]);
   await Promise.all([fill(sale, 50), fill(quarter, 100), fill(full, 100)]);
+  for (const b of [sale, quarter, full]) {
+    const { people } = await call('GET', `/admin/boards/${b.id}`);
+    for (const p of people.filter((_, i) => i % 3)) await call('PATCH', `/admin/boards/${b.id}/people/${p.id}`, { paid: true });
+  }
   await Promise.all([quarter, full].map((b) => call('POST', `/admin/boards/${b.id}/numbers`)));
   await call('PUT', `/admin/games/${live}/score`, score('live', 3, 24, 17, { q1: { home: 7, away: 3 }, half: { home: 14, away: 10 } }));
 }
@@ -173,10 +177,20 @@ async function flow() {
   await b.getByLabel('Your name').fill('Bo Diaz');
   await b.getByRole('button', { name: 'Confirm' }).click();
   await b.getByText("You're in.").waitFor();
-  await a.getByText('Ann Lee has 3 squares').waitFor();
+  await a.getByText('Ann Lee has 3 squares (1, 12, 23), 3 unpaid').waitFor();
   await cell(a, 0).click();
   await cell(a, 11).click();
   check(await a.getByText('Ann Lee has 3 squares').isVisible(), 'tapping a square shows the full name');
+
+  check((await cell(a, 99).innerText()) === '100', 'open squares show their number');
+  const color = () => cell(b, 0).evaluate((e) => getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number));
+  const red = await color();
+  const { people } = await call('GET', `/admin/boards/${race.id}`);
+  await call('PATCH', `/admin/boards/${race.id}/people/${people.find((p) => p.name === 'Ann Lee').id}`, { paid: true });
+  await b.waitForFunction(() => document.querySelector('.cell[data-key="0"]').dataset.money === 'paid');
+  await b.waitForTimeout(300); // let the color finish fading
+  const green = await color();
+  check(red[0] > red[1] && green[1] > green[0], `squares turn from red to green when paid (${red} to ${green})`);
 
   const hide = (hidden) => a.evaluate((v) => {
     Object.defineProperty(document, 'hidden', { value: v, configurable: true });

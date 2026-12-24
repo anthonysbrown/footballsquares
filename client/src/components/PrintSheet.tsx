@@ -1,3 +1,4 @@
+import { squareNumber } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, PERIODS, type BoardDetail } from '../../../shared/types.ts';
 import { money, when } from '../lib.ts';
 import { payoutRows } from './Payouts.tsx';
@@ -28,7 +29,7 @@ export function PrintSheet({ board }: { board: BoardDetail }) {
             {TEN.map((r) => (
               <tr key={r}>
                 {sets.map((s) => <th key={s}>{short[s] && <small>{short[s]} </small>}{board.numbers?.[s]?.away[r] ?? ''}</th>)}
-                {TEN.map((c) => <td key={c} className={won.has(r * 10 + c) ? 'won' : ''}>{owner.get(r * 10 + c) ?? ''}</td>)}
+                {TEN.map((c) => <td key={c} className={won.has(r * 10 + c) ? 'won' : ''}><i>{squareNumber(r, c)}</i>{owner.get(r * 10 + c) ?? ''}</td>)}
               </tr>
             ))}
           </tbody>

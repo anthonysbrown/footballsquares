@@ -79,11 +79,23 @@
 .cell .full { display: none; }
 .cell[data-taken] { background: #2b4134; }
 .cell[data-taken][data-stripe] { background: #304839; }
+/* Payment: field green once paid, brick red until then. The green is lighter so the two differ in brightness too. */
+.cell[data-money='paid'] { background: #23804a; }
+.cell[data-money='paid'][data-stripe] { background: #278851; }
+.cell[data-money='unpaid'] { background: #7d2320; }
+.cell[data-money='unpaid'][data-stripe] { background: #862825; }
+.key { width: 0.95em; height: 0.95em; border-radius: 2px; border: 1px solid rgb(255 255 255 / 0.35); }
+.key-paid { background: #278851; }
+.key-unpaid { background: #862825; }
 button.cell:not([data-taken]):hover { background: #3a5747; }
 .cell.cell[data-person] { box-shadow: inset 0 0 0 2px var(--color-chalk); }
 .cell.cell.cell[data-selected] { background: var(--color-chalk); color: var(--color-pit); }
 .cell.cell[data-leading] { box-shadow: inset 0 0 0 3px var(--color-flag); animation: leading 1.8s ease-in-out infinite; }
 .cell.cell[data-won] { background: var(--color-flag); color: var(--color-pit); }
+/* Square number: fills open squares, sits in the corner of claimed ones when there is room. */
+.cell .no { font-weight: 500; font-size: clamp(9px, 2.6cqw, 17px); color: #a3b5a9; font-variant-numeric: tabular-nums; }
+.cell[data-selected] .no { color: inherit; font-weight: 800; }
+.cell[data-taken] .no { display: none; }
 .cell .tag {
   position: absolute; inset: 0 0 auto 0; font-family: var(--font-display); font-weight: 800; line-height: 1.15;
   font-size: clamp(8px, 1.7cqw, 13px); background: var(--color-pit); color: var(--color-flag);
@@ -92,6 +104,8 @@ button.cell:not([data-taken]):hover { background: #3a5747; }
 @keyframes leading { 50% { background: #5d5520; } }
 
 @container (min-width: 600px) {
+  .cell[data-taken] .no { display: block; position: absolute; right: 3px; bottom: 2px; line-height: 1; font-size: clamp(8px, 1.15cqw, 20px); color: rgb(255 255 255 / 0.72); }
+  .cell.cell[data-won] .no, .cell.cell[data-selected] .no { color: var(--color-pit); }
   .cell .short { display: none; }
   .cell .full { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: clamp(11px, 1.75cqw, 30px); font-weight: 600; }
 }
@@ -136,6 +150,7 @@ button.cell:not([data-taken]):hover { background: #3a5747; }
   .print-grid td { border: 1px solid #000; height: 13.2mm; text-align: center; font-size: 7.5pt; line-height: 1.05; overflow: hidden; overflow-wrap: anywhere; }
   .print-grid th { border: 1px solid #000; font-size: 11pt; font-family: var(--font-display); }
   .print-grid small { margin-right: 3px; font: 400 6.5pt var(--font-sans); }
+  .print-grid td i { display: block; font-style: normal; font-size: 5.5pt; color: #555; }
   .print-grid td.won { outline: 3px solid #000; outline-offset: -3px; font-weight: 800; }
 }
 

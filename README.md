@@ -51,6 +51,8 @@ Later pushes to the branch deploy automatically. Boards live in PostgreSQL, so d
 
 ### Rules the app applies
 
+- Squares are numbered 1 to 100, left to right and top to bottom. These are only labels for picking; the drawn numbers decide winners.
+- Claimed squares are red until you mark them paid, then green. Everyone who can see the board sees this. Free boards skip the colors.
 - The home team's digits run across the top, the away team's down the side.
 - A board closes to players when it is locked, when kickoff passes, or when the game starts. The admin can still change squares.
 - A board with drawn numbers cannot be unlocked until they are cleared, so nobody picks a square knowing its numbers.

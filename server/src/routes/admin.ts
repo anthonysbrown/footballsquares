@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { payoutTotal } from '../../../shared/logic.ts';
+import { payoutTotal, squareNumber } from '../../../shared/logic.ts';
 import { PERIODS } from '../../../shared/types.ts';
 import { requireAdmin } from '../auth.ts';
 import { assignSquares, listBoards, loadBoard, loadPeople, lockBoard, makeSlug, randomize, recomputeWinners } from '../boards.ts';
@@ -220,12 +220,12 @@ export const csvField = (v: string | number) => {
 adminRoutes.get('/boards/:id/export.csv', async (req, res) => {
   const { board, people } = await adminBoard(id(req.params.id));
   const money = (cents: number) => (cents / 100).toFixed(2);
-  const lines: (string | number)[][] = [['Name', 'Initials', 'Squares', 'Owed', 'Paid', 'Outstanding', 'Status', 'Positions (row-column)', 'Winnings']];
+  const lines: (string | number)[][] = [['Name', 'Initials', 'Squares', 'Owed', 'Paid', 'Outstanding', 'Status', 'Square numbers', 'Winnings']];
   for (const p of people) {
     lines.push([
       p.name, p.initials, p.squares, money(p.squares * board.priceCents), money(p.paidSquares * board.priceCents),
       money((p.squares - p.paidSquares) * board.priceCents), p.paidSquares === p.squares ? 'Paid' : p.paidSquares ? 'Partly paid' : 'Unpaid',
-      board.squares.filter((s) => s.participantId === p.id).map((s) => `R${s.row + 1}-C${s.col + 1}`).join(' '),
+      board.squares.filter((s) => s.participantId === p.id).map((s) => squareNumber(s.row, s.col)).join(' '),
       money(board.winners.filter((w) => w.participantId === p.id).reduce((n, w) => n + w.amountCents, 0)),
     ]);
   }

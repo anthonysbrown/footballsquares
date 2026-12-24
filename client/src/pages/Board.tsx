@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { activePeriod } from '../../../shared/logic.ts';
+import { activePeriod, squareNumber } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, PERIODS, type BoardDetail, type Period } from '../../../shared/types.ts';
-import { Grid, keyOf } from '../components/Grid.tsx';
+import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
 import { Payouts } from '../components/Payouts.tsx';
 import { PrintSheet } from '../components/PrintSheet.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
@@ -11,6 +11,8 @@ import { useWinnerParty } from '../components/useWinnerParty.tsx';
 import { api, ApiError, money, plural, recall, remember, usePoll } from '../lib.ts';
 
 const pace = (b: BoardDetail | null) => (b?.status === 'live' || b?.claimable ? 5000 : 15_000);
+
+const listNumbers = (keys: Iterable<number>) => [...keys].sort((a, b) => a - b).map((k) => squareNumber(Math.floor(k / 10), k % 10)).join(', ');
 
 export function Board() {
   const { slug = '' } = useParams();
@@ -63,7 +65,9 @@ export function Board() {
   };
   const period = tab ?? activePeriod(board.game);
   const shown = board.participants.find((p) => p.id === person);
+  const unpaid = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).length;
   const count = (id: number) => board.squares.filter((s) => s.participantId === id).length;
+  const owned = (id: number) => board.squares.filter((s) => s.participantId === id).map((s) => keyOf(s.row, s.col));
   const share = async () => {
     const url = `${location.origin}/b/${board.slug}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: board.name, url }).catch(() => {});
@@ -121,9 +125,10 @@ export function Board() {
             <div className={zoom ? 'board-zoom' : ''}>
               <Grid board={board} period={period} selected={picked} person={person} onCell={onCell} />
             </div>
-            <div className="mt-2 flex min-h-10 items-center justify-between gap-3">
+            <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <PaymentKey board={board} className="text-sm" />
               <p className="min-w-0 text-sm" aria-live="polite">
-                {shown ? <><b>{shown.name}</b> has {plural(count(shown.id), 'square')}</>
+                {shown ? <><b>{shown.name}</b> has {plural(count(shown.id), 'square')} ({listNumbers(owned(shown.id))}){board.priceCents > 0 && (unpaid(shown.id) ? `, ${unpaid(shown.id)} unpaid` : ', all paid')}</>
                   : <span className="text-muted">{board.numbers ? 'Tap a square to see whose it is.' : 'Numbers are drawn once the board is locked.'}</span>}
               </p>
             </div>
@@ -144,7 +149,7 @@ export function Board() {
               <Progress value={board.claimed} label="Squares claimed" />
               {board.claimable ? (
                 <div className="mt-4 hidden lg:block">
-                  <p className="mb-2">{picked.size ? <><b>{plural(picked.size, 'square')}</b> picked, {money(picked.size * board.priceCents)}</> : 'Click open squares to pick them.'}</p>
+                  <p className="mb-2">{picked.size ? <><b>{plural(picked.size, 'square')}</b> picked, {money(picked.size * board.priceCents)}<span className="block text-sm text-muted">Numbers {listNumbers(picked)}</span></> : 'Click open squares to pick them.'}</p>
                   <div className="mb-3 flex flex-wrap gap-2">{actions}</div>
                   <button className="btn btn-go w-full" disabled={!picked.size} onClick={() => setConfirming(true)}>Claim squares</button>
                 </div>
@@ -222,6 +227,7 @@ function ClaimDialog({ board, picked, onClose, onDone, onConflict }: {
   return (
     <Modal title={`Claim ${plural(picked.size, 'square')}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
+        <p className="text-muted">{picked.size === 1 ? 'Number' : 'Numbers'} {listNumbers(picked)}</p>
         <div>
           <label className="label" htmlFor="claim-name">Your name</label>
           <input id="claim-name" className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" autoFocus placeholder="First and last name" />

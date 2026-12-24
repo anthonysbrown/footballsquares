@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { activePeriod } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, type BoardDetail, type Team } from '../../../shared/types.ts';
-import { Grid } from '../components/Grid.tsx';
+import { Grid, PaymentKey } from '../components/Grid.tsx';
 import { payoutRows } from '../components/Payouts.tsx';
 import { Loading, Logo } from '../components/ui.tsx';
 import { useWinnerParty } from '../components/useWinnerParty.tsx';
@@ -61,6 +61,7 @@ export function Tv() {
           <Row team={game.home} score={game.homeScore} color={colors.home} started={started} />
           <div className="flex items-baseline justify-between bg-pit/60 px-[1.4vw] py-[1vh] font-display text-[4.4vh] leading-none font-extrabold">
             <span className="text-flag">{gameClock(game)}</span>
+            {!error && <PaymentKey board={board} className="font-sans text-[2.1vh] font-medium" />}
             {error && <span className="text-[2.4vh] text-foul">Reconnecting</span>}
           </div>
         </section>

@@ -217,7 +217,7 @@ describe('administration', () => {
     d = (await call('GET', `/api/admin/boards/${b.id}`)).data;
     expect(d.people).toMatchObject([{ name: 'Ann', squares: 3, paidSquares: 2 }]);
     const pub = (await call('GET', `/api/boards/${b.slug}`, undefined, false)).data;
-    expect(pub.paid).toBe(0); // payment details stay out of the public view
+    expect(pub.squares.map((s: any) => s.paid)).toEqual([true, true, false]); // colors the public board
   });
   it('reassigns, frees and renames', async () => {
     const b = await makeBoard();
@@ -251,7 +251,7 @@ describe('administration', () => {
     const { data, headers } = await call('GET', `/api/admin/boards/${b.id}/export.csv`);
     expect(headers.get('content-disposition')).toContain('.csv');
     expect(data).toContain(`"'=HYPERLINK(""x"")",`);
-    expect(data).toContain('1,10.00,0.00,10.00,Unpaid,R1-C1');
+    expect(data).toContain('1,10.00,0.00,10.00,Unpaid,1,');
   });
   it('refuses percentages over 100', async () => {
     expect((await call('POST', '/api/admin/boards', boardBody(game.id, { payouts: [{ period: 'q1', kind: 'standard', value: 10001 }] }))).status).toBe(400);
