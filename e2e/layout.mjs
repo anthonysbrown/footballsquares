@@ -260,7 +260,14 @@ async function adminFlow() {
   await page.getByRole('button', { name: 'Create board' }).click();
   await page.getByRole('heading', { name: 'Made by hand' }).waitFor();
   boards.push(Number(new URL(page.url()).pathname.split('/').pop()));
+  await page.getByRole('link', { name: 'Open', exact: true }).click();
+  await page.getByText('Not published yet.').waitFor();
+  await page.screenshot({ path: `${shots}unpublished-1024.png` });
   await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByText('Published. Share the link').waitFor();
+  await page.getByRole('button', { name: 'Claim squares' }).waitFor();
+  check((await page.getByText('Not published yet.').count()) === 0, 'an unpublished board can be published from its own page');
+  await page.goto(`${base}/admin/boards/${boards.at(-1)}`);
   for (const k of [5, 6]) await page.locator(`.cell[data-key="${k}"]`).click();
   await page.getByLabel('Assign to').fill('Cam Fox');
   await page.getByRole('button', { name: 'Assign', exact: true }).click();

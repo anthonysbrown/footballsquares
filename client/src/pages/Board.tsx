@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { activePeriod, squareNumber, venmoLink } from '../../../shared/logic.ts';
-import { PERIOD_LABEL, PERIODS, type BoardDetail, type Period } from '../../../shared/types.ts';
+import { PERIOD_LABEL, PERIODS, type AdminBoard, type BoardDetail, type Period } from '../../../shared/types.ts';
 import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
 import { Payouts } from '../components/Payouts.tsx';
 import { PrintSheet } from '../components/PrintSheet.tsx';
@@ -70,6 +70,14 @@ export function Board() {
   const count = (id: number) => board.squares.filter((s) => s.participantId === id).length;
   const owing = (id: number) => board.squares.filter((s) => s.participantId === id && !s.paid).map((s) => keyOf(s.row, s.col));
   const owned = (id: number) => board.squares.filter((s) => s.participantId === id).map((s) => keyOf(s.row, s.col));
+  const publish = async () => {
+    try {
+      setData((await api<AdminBoard>('PATCH', `/admin/boards/${board.id}/state`, { visible: true })).board);
+      setNotice({ text: 'Published. Share the link so people can claim squares.' });
+    } catch (err) {
+      setNotice({ text: (err as ApiError).message, tone: 'bad' });
+    }
+  };
   const share = async () => {
     const url = `${location.origin}/b/${board.slug}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: board.name, url }).catch(() => {});
@@ -107,7 +115,12 @@ export function Board() {
             <Link className="btn btn-sm" to={`/tv/${board.slug}`}>TV mode</Link>
           </div>
         </header>
-        {!board.visible && <div className="mb-3"><Notice>This board is hidden. Only you can see it, because you are signed in as admin.</Notice></div>}
+        {!board.visible && (
+          <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-flag px-4 py-3">
+            <p className="min-w-0 flex-1 basis-60"><b>Not published yet.</b> Only you can see this board, because you're signed in as admin. Publish it so people can claim squares.</p>
+            <button className="btn btn-go" onClick={publish}>Publish</button>
+          </div>
+        )}
         <Scoreboard game={board.game} />
         <div aria-live="polite" className="mt-3 space-y-2 empty:hidden">
           {news && <p className="rounded-md bg-flag px-4 py-3 font-display text-2xl font-extrabold text-pit">{news}</p>}

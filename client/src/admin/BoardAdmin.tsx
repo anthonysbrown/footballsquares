@@ -82,6 +82,7 @@ export function BoardAdmin({ overview, reloadOverview }: { overview: Overview; r
           run: async () => { try { await api('DELETE', base); await reloadOverview(); navigate('/admin'); } catch (e) { setMessage({ text: (e as ApiError).message, tone: 'bad' }); } },
         })}>Delete</button>
       </div>
+      {!board.visible && board.storedStatus !== 'archived' && <p role="status" className="rounded-md border-2 border-flag px-4 py-3"><b>Not published yet.</b> Nobody else can see this board or claim squares until you tap Publish.</p>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {error && <Notice tone="bad">{error.message}</Notice>}
 

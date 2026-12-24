@@ -85,7 +85,7 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
       leading = { ...cell, period, name: participants.find((p) => p.id === owner)?.name ?? null };
     }
   }
-  const reason = closedReason(b.status, b.claimed, game);
+  const reason = closedReason(b.status, b.claimed, game) ?? (b.visible ? null : 'This board is not published yet, so nobody can claim squares.');
   return {
     ...summary(b, game, admin),
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,

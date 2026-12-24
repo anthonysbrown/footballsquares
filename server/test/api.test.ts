@@ -109,6 +109,18 @@ describe('claiming', () => {
   });
 });
 
+describe('unpublished boards', () => {
+  it('tell the admin why nobody can claim, and open once published', async () => {
+    const { data } = await call('POST', '/api/admin/boards', boardBody(game.id));
+    const url = `/api/boards/${data.board.slug}`;
+    expect((await call('GET', url, undefined, false)).status).toBe(404);
+    expect((await call('GET', url)).data).toMatchObject({ claimable: false, closedReason: expect.stringMatching(/not published/) });
+    await call('PATCH', `/api/admin/boards/${data.board.id}/state`, { visible: true });
+    expect((await call('GET', url)).data).toMatchObject({ claimable: true, closedReason: null });
+    expect((await claim(data.board.slug, 'Ann', [{ row: 0, col: 0 }])).status).toBe(201);
+  });
+});
+
 describe('numbers', () => {
   it('draws a full set per axis, locks the board, and blocks unlocking until cleared', async () => {
     const b = await makeBoard();
