@@ -12,6 +12,19 @@ export function venmoLink(username: string, cents: number | null, note: string) 
   return `https://venmo.com/${encodeURIComponent(username)}?${q.join('&')}`;
 }
 
+/** Opens a text message with the words filled in. The odd "?&" is what makes both iPhone and Android read the body. */
+export const smsLink = (phone: string, body: string) => `sms:${phone}?&body=${encodeURIComponent(body)}`;
+
+/** Turns a typed phone number into +15551234567 form. Ten digits are taken as a US number. Null if it isn't one. */
+export function cleanPhone(typed: string): string | null {
+  const digits = typed.replace(/\D/g, '');
+  if (typed.trim().startsWith('+')) return /^\d{8,15}$/.test(digits) ? `+${digits}` : null;
+  if (digits.length === 10) return `+1${digits}`;
+  return digits.length === 11 && digits.startsWith('1') ? `+${digits}` : null;
+}
+
+export const showPhone = (phone: string) => phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3');
+
 /** The numbers in force for a period, whether the board draws once or per quarter. */
 export function axesFor(numbers: Numbers | null, mode: NumberMode, period: Period): Axes | null {
   return numbers?.[mode === 'single' ? 'all' : period] ?? null;

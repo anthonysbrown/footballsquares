@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { activePeriod, squareNumber, venmoLink } from '../../../shared/logic.ts';
+import { activePeriod, showPhone, smsLink, squareNumber, venmoLink } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, PERIODS, type AdminBoard, type BoardDetail, type Period } from '../../../shared/types.ts';
 import { Countdown } from '../components/Countdown.tsx';
 import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
@@ -233,7 +233,12 @@ export function Board() {
           {board.priceCents > 0 && <p className="mb-4">To pay <b className="num text-3xl">{money(receipt.squares.length * board.priceCents)}</b></p>}
           {board.paymentNote && <p className="mb-4 break-words text-muted">{board.paymentNote}</p>}
           <PayButton board={board} name={receipt.name} squares={receipt.squares} className="w-full" />
-          <button className="btn mt-2 w-full" onClick={() => setReceipt(null)}>{board.venmo ? 'Pay later' : 'Done'}</button>
+          {board.cashPhone && (
+            <a className="btn mt-2 w-full flex-col gap-0 py-1.5 whitespace-normal" href={smsLink(board.cashPhone, `Hi, I'd like to pay cash for ${paymentFor(board, receipt.name, receipt.squares)}. Total: ${money(receipt.squares.length * board.priceCents)}.`)}>
+              Pay with cash<span className="text-sm font-normal text-muted">Text {showPhone(board.cashPhone)}</span>
+            </a>
+          )}
+          <button className="mt-2 min-h-11 w-full text-muted hover:text-chalk hover:underline" onClick={() => setReceipt(null)}>Close</button>
         </Modal>
       )}
       <PrintSheet board={board} />
@@ -241,14 +246,16 @@ export function Board() {
   );
 }
 
+/** Says who is paying for what, so payments can be matched up. Long lists become a count. */
+const paymentFor = (board: BoardDetail, name: string, squares: number[]) =>
+  `${board.name}: ${name}, ${squares.length > 12 ? plural(squares.length, 'square') : `square${squares.length === 1 ? '' : 's'} ${listNumbers(squares)}`}`;
+
 /** Opens Venmo. With a person who owes, the amount and squares are filled in; otherwise the payer types the amount. */
 function PayButton({ board, name, squares = [], className }: { board: BoardDetail; name?: string; squares?: number[]; className: string }) {
   if (!board.venmo) return null;
   const cents = name && squares.length ? squares.length * board.priceCents : null;
-  // The note says who paid for what, so payments can be matched up. Long lists become a count.
-  const what = squares.length > 12 ? plural(squares.length, 'square') : `square${squares.length === 1 ? '' : 's'} ${listNumbers(squares)}`;
   return (
-    <a className={`btn btn-venmo py-1 text-center leading-tight whitespace-normal wrap-anywhere ${className}`} target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, cents ? `${board.name}: ${name}, ${what}` : board.name)}>
+    <a className={`btn btn-venmo py-1 text-center leading-tight whitespace-normal wrap-anywhere ${className}`} target="_blank" rel="noreferrer" href={venmoLink(board.venmo, cents, cents && name ? paymentFor(board, name, squares) : board.name)}>
       {cents ? `Venmo ${money(cents)} for ${name}` : 'Pay with Venmo'}
     </a>
   );

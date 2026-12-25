@@ -53,6 +53,8 @@ export interface BoardDetail extends BoardSummary {
   paymentNote: string;
   /** Venmo username to pay, or null when the button is off. */
   venmo: string | null;
+  /** Number to text about paying cash, like +15551234567, or null when not offered. */
+  cashPhone: string | null;
 }
 export interface AdminParticipant extends BoardParticipant {
   squares: number; paidSquares: number;
@@ -61,5 +63,5 @@ export interface AdminBoard { board: BoardDetail; people: AdminParticipant[] }
 export interface Owing { boardId: number; board: string; id: number; name: string; cents: number }
 export interface Overview {
   boards: BoardSummary[]; games: Game[]; teams: Team[]; owing: Owing[];
-  settings: { siteName: string; paymentNote: string; venmoEnabled: boolean; venmoUsername: string };
+  settings: { siteName: string; paymentNote: string; venmoEnabled: boolean; venmoUsername: string; cashPhone: string };
 }

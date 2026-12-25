@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { venmoLink } from '../../../shared/logic.ts';
+import { showPhone, venmoLink } from '../../../shared/logic.ts';
 import type { Overview, Team } from '../../../shared/types.ts';
 import { Logo, Modal, Notice, useConfirm } from '../components/ui.tsx';
 import { api, ApiError } from '../lib.ts';
@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib.ts';
 const BLANK = { id: 0, name: '', abbr: '', logoUrl: '' as string | null, color: '#1d4f9e', altColor: '#ffffff' };
 
 export function Settings({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
-  const [f, setF] = useState(data.settings);
+  const [f, setF] = useState({ ...data.settings, cashPhone: showPhone(data.settings.cashPhone) });
   const [message, setMessage] = useState<{ text: string; tone?: 'bad' } | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [dialog, ask] = useConfirm();
@@ -28,6 +28,8 @@ export function Settings({ data, reload }: { data: Overview; reload: () => Promi
             {f.venmoUsername.trim() && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={venmoLink(f.venmoUsername.trim().replace(/^@/, ''), 100, 'Test')}>Try the link ($1)</a>}
             <p className="text-sm text-muted">It's always on the board. Tapping a name fills in what that person owes. Venmo doesn't tell this site who paid, so check Venmo and mark people paid yourself.</p>
           </fieldset>
+          <label className="block"><span className="label">Phone number for cash (optional)</span><input className="field" type="tel" maxLength={30} placeholder="555-123-4567" value={f.cashPhone} onChange={(e) => setF({ ...f, cashPhone: e.target.value })} /></label>
+          <p className="text-sm text-muted">After claiming, players get a “Pay with cash” button that texts you their name, squares and total. Anyone with a board link can see this number. Leave it empty to turn the button off.</p>
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
           <button className="btn btn-go">Save</button>
         </form>

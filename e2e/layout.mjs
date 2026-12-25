@@ -156,7 +156,7 @@ async function print(b, name) {
 
 async function flow() {
   const { settings } = await call('GET', '/admin/overview');
-  await call('PUT', '/admin/settings', { ...settings, venmoEnabled: true, venmoUsername: 'Test-Organizer' });
+  await call('PUT', '/admin/settings', { ...settings, venmoEnabled: true, venmoUsername: 'Test-Organizer', cashPhone: '555-123-4567' });
   restore = () => call('PUT', '/admin/settings', settings);
   const game = await newGame('Flow test');
   const race = await newBoard(game, 'Flow board');
@@ -176,7 +176,9 @@ async function flow() {
   const pay = new URL(await receipt.getByRole('link', { name: 'Venmo $30 for Ann Lee' }).getAttribute('href'));
   check(pay.pathname === '/Test-Organizer' && pay.searchParams.get('amount') === '30.00' && pay.searchParams.get('note') === 'Flow board: Ann Lee, squares 1, 12, 23', `the Venmo button fills in the payment (${pay})`);
   await a.screenshot({ path: `${shots}receipt-390.png` });
-  await receipt.getByRole('button', { name: 'Pay later' }).click();
+  const cash = decodeURIComponent(await receipt.getByRole('link', { name: /^Pay with cash/ }).getAttribute('href'));
+  check(cash === "sms:+15551234567?&body=Hi, I'd like to pay cash for Flow board: Ann Lee, squares 1, 12, 23. Total: $30.", `the cash button writes the text (${cash})`);
+  await receipt.getByRole('button', { name: 'Close' }).click();
   await a.screenshot({ path: `${shots}pay-390.png` });
   check(await venmo(a, 'Venmo $30 for Ann Lee').isVisible(), 'the board button takes the total of the person picked');
   check((await cell(a, 0).getAttribute('data-taken')) === '', 'claimed squares show straight away');
@@ -196,7 +198,7 @@ async function flow() {
   check(await b.getByText('already on this board').isVisible(), 'a repeated name is pointed out');
   await b.getByLabel('Your name').fill('Bo Diaz');
   await b.getByRole('button', { name: 'Confirm' }).click();
-  await b.getByRole('button', { name: 'Pay later' }).click();
+  await b.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await a.getByText('Ann Lee has 3 squares (1, 12, 23), 3 unpaid').waitFor();
   await cell(a, 0).click();
   await cell(a, 11).click();

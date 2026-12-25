@@ -293,14 +293,17 @@ describe('administration', () => {
   });
   it('shows the Venmo username on paid boards only while it is switched on', async () => {
     const [paid, free] = [await makeBoard(), await makeBoard({ priceCents: 0 })];
-    const save = (over: object) => call('PUT', '/api/admin/settings', { siteName: 'Squares', paymentNote: '', venmoEnabled: true, venmoUsername: '@Anna-Smith', ...over });
+    const save = (over: object) => call('PUT', '/api/admin/settings', { siteName: 'Squares', paymentNote: '', venmoEnabled: true, venmoUsername: '@Anna-Smith', cashPhone: '', ...over });
     const venmo = async (b: BoardDetail) => (await call('GET', `/api/boards/${b.slug}`, undefined, false)).data.venmo;
     expect(await venmo(paid)).toBeNull();
     expect((await save({})).status).toBe(200);
     expect([await venmo(paid), await venmo(free)]).toEqual(['Anna-Smith', null]);
     expect((await save({ venmoUsername: '' })).status).toBe(400);
     expect((await save({ venmoUsername: 'evil.com/x?' })).status).toBe(400);
-    await save({ venmoEnabled: false });
+    expect((await save({ cashPhone: '12345' })).status).toBe(400);
+    await save({ venmoEnabled: false, cashPhone: '555-123-4567' });
+    const phone = async (b: BoardDetail) => (await call('GET', `/api/boards/${b.slug}`, undefined, false)).data.cashPhone;
+    expect([await phone(paid), await phone(free)]).toEqual(['+15551234567', null]);
     expect(await venmo(paid)).toBeNull();
     expect((await call('GET', '/api/admin/overview')).data.settings).toMatchObject({ venmoEnabled: false, venmoUsername: 'Anna-Smith' });
   });

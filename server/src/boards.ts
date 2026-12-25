@@ -61,6 +61,7 @@ const loadPayouts = async (db: Db, id: number): Promise<Payout[]> =>
 export async function loadBoard(db: Db, key: { slug: string } | { id: number }, admin = false): Promise<BoardDetail> {
   const { rows: [b] } = await db.query(
     `SELECT b.*, (SELECT value FROM admin_settings WHERE key='payment_note') AS payment_note,
+            (SELECT value FROM admin_settings WHERE key='cash_phone') AS cash_phone,
             (SELECT u.value FROM admin_settings u JOIN admin_settings e ON e.key='venmo_enabled' AND e.value='true'
              WHERE u.key='venmo_username') AS venmo
      FROM boards b WHERE ${'slug' in key ? 'slug' : 'id'} = $1`, ['slug' in key ? key.slug : key.id]);
@@ -96,6 +97,7 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,
     claimable: !reason, closedReason: reason,
     squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '', venmo: b.price_cents > 0 ? b.venmo || null : null,
+    cashPhone: b.price_cents > 0 ? b.cash_phone || null : null,
   };
 }
 
