@@ -5,7 +5,7 @@ import { money } from '../lib.ts';
 /** One line per payout: who won it, or what it is worth. */
 export function payoutRows(board: BoardDetail) {
   // While squares are still selling, quote percentages against a full board.
-  const estimate = board.payoutType === 'percent' && (board.claimable || (!board.visible && board.status === 'open'));
+  const estimate = board.payoutType === 'percent' && (board.claimable || board.status === 'soon' || (!board.visible && board.status === 'open'));
   const pot = (estimate ? 100 : board.claimed) * board.priceCents;
   const rows = PERIODS.flatMap((period) => (['standard', 'reverse'] as const).flatMap((kind) => {
     const value = board.payouts.find((p) => p.period === period && p.kind === kind)?.value ?? 0;

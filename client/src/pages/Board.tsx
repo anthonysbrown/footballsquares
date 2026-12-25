@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { activePeriod, squareNumber, venmoLink } from '../../../shared/logic.ts';
 import { PERIOD_LABEL, PERIODS, type AdminBoard, type BoardDetail, type Period } from '../../../shared/types.ts';
+import { Countdown } from '../components/Countdown.tsx';
 import { Grid, keyOf, PaymentKey } from '../components/Grid.tsx';
 import { Payouts } from '../components/Payouts.tsx';
 import { PrintSheet } from '../components/PrintSheet.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { copy, Loading, Modal, Notice, Progress, Status } from '../components/ui.tsx';
 import { useWinnerParty } from '../components/useWinnerParty.tsx';
-import { api, ApiError, money, plural, recall, remember, usePoll } from '../lib.ts';
+import { api, ApiError, money, plural, recall, remember, untilOpening, usePoll, whenZoned } from '../lib.ts';
 
-const pace = (b: BoardDetail | null) => (b?.status === 'live' || b?.claimable ? 5000 : 15_000);
+const pace = (b: BoardDetail | null) => untilOpening([b?.opensAt ?? null], b?.status === 'live' || b?.claimable ? 5000 : 15_000);
 
 const listNumbers = (keys: Iterable<number>) => [...keys].sort((a, b) => a - b).map((k) => squareNumber(Math.floor(k / 10), k % 10)).join(', ');
 
@@ -27,6 +28,13 @@ export function Board() {
   const news = useWinnerParty(board);
 
   useEffect(() => { if (board) document.title = board.name; }, [board]);
+
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (!board) return;
+    if (waiting.current && board.claimable) setNotice({ text: 'Squares are open. Pick yours!' });
+    waiting.current = board.status === 'soon';
+  }, [board]);
 
   // Somebody else can take a square while it is selected here.
   useEffect(() => {
@@ -127,6 +135,13 @@ export function Board() {
           {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
           {error && <Notice tone="bad">{error.status === 404 ? 'This board is no longer available.' : 'Reconnecting. Scores and squares may be out of date.'}</Notice>}
         </div>
+
+        {board.status === 'soon' && board.opensAt && (
+          <section aria-label="Opening time" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-lg border-2 border-flag px-4 py-3">
+            <p className="font-display text-4xl leading-none font-extrabold text-flag sm:text-5xl">Opens in <Countdown to={board.opensAt} /></p>
+            <p className="text-sm text-muted">{whenZoned(board.opensAt)}. Keep this page open, it unlocks by itself.</p>
+          </section>
+        )}
 
         <main className="board-page mt-3">
           <div className="board-col min-w-0">

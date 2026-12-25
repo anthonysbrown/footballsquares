@@ -44,6 +44,7 @@ Later pushes to the branch deploy automatically. Boards live in PostgreSQL, so d
 1. **Games**: add the game by hand, or use **Find on ESPN** for automatic scores. You can add the Super Bowl before the teams are known: ESPN games fill the teams in by themselves, and for games added by hand use AFC and NFC Champion and change them later.
 2. **Boards > New board**: set the price, payouts and number style. **Duplicate** makes the $5, $10, $20 and $50 versions.
 3. **Publish**, then send friends the board link.
+   To open claims later, use **Opening time** on the board's admin page. That publishes the board with a countdown, and it unlocks by itself, no refresh needed. You enter the time in your device's time zone and everybody sees it in theirs.
 4. Mark people paid as money arrives. If someone who has paid takes more squares, only the new ones show as owed.
 5. Optional: in **Setup**, add your Venmo username to show a **Pay with Venmo** button on every board. Tapping a name or square fills in what that person owes. The site never learns whether a payment went through, so you still mark people paid. Venmo's rules restrict payments for anything with an entry fee and a prize, so read them before switching this on.
 6. **Draw numbers** when you are ready. This locks the board.

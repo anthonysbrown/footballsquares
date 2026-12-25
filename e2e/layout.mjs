@@ -238,6 +238,42 @@ async function flow() {
   await Promise.all([a.context().close(), b.context().close()]);
 }
 
+/** The admin types a time in their zone; a player elsewhere, with a wrong clock, sees it open without refreshing. */
+async function opening() {
+  const board = await newBoard(await newGame('Opening test'), 'Timed board');
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 900 }, timezoneId: 'America/Chicago' });
+  await ctx.addCookies([{ name: cookieName, value: cookieValue, url: base }]);
+  const admin = await ctx.newPage();
+  await admin.goto(`${base}/admin/boards/${board.id}`);
+  await admin.getByRole('button', { name: 'Set a time' }).click();
+  const at = new Date(Math.ceil((Date.now() + 3600_000) / 60_000) * 60_000);
+  const chicago = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago', dateStyle: 'short', timeStyle: 'short' }).format(at).replace(' ', 'T');
+  await admin.getByLabel('Let people claim from').fill(chicago);
+  check(await admin.getByText('America/Chicago').isVisible(), 'the admin sees which time zone is used');
+  await admin.screenshot({ path: `${shots}opening-admin.png` });
+  await admin.getByRole('button', { name: 'Save time' }).click();
+  await admin.getByText('Opening time saved.').waitFor();
+  const saved = (await call('GET', `/admin/boards/${board.id}`)).board.opensAt;
+  check(saved === at.toISOString(), `a time typed in Chicago is stored as that moment (${chicago} became ${saved})`);
+
+  await call('PUT', `/admin/boards/${board.id}/opening`, { opensAt: new Date(Date.now() + 9000).toISOString() });
+  const player = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/New_York' });
+  await player.addInitScript(() => { const real = Date.now; Date.now = () => real() - 7 * 60_000; });
+  const page = await player.newPage();
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.goto(`${base}/b/${board.slug}`);
+  await page.getByText('Opens in').waitFor();
+  check(/Opens in 0:0\d/.test(await page.getByRole('region', { name: 'Opening time' }).innerText()), 'the countdown is right even when the phone clock is 7 minutes off');
+  await page.screenshot({ path: `${shots}opening-390.png` });
+  await page.getByText('Squares are open. Pick yours!').waitFor({ timeout: 14_000 });
+  const late = Date.now() - Date.parse((await call('GET', `/admin/boards/${board.id}`)).board.opensAt);
+  check(late < 2500, `the page unlocks itself on time (${late}ms after opening)`);
+  await page.locator('.cell[data-key="5"]').click();
+  check(await page.getByRole('button', { name: /^Claim 1 square/ }).isEnabled() && loads === 1, 'squares can be claimed without a refresh');
+  await Promise.all([ctx.close(), player.close()]);
+}
+
 async function adminFlow() {
   const page = await open({ width: 1024, height: 900 }, '/admin');
   await page.getByLabel('Password').fill('wrong');
@@ -303,7 +339,7 @@ try {
     ...(want('phones') ? [[320, 640], [375, 667], [390, 844], [667, 375]].map(layouts) : []),
     ...(want('wide') ? [[768, 1024], [1024, 768], [1440, 900]].map(layouts) : []),
     ...(want('views') ? [zoom(), tv([1920, 1080]), tv([3840, 2160]), print(full, 'print-single'), print(quarter, 'print-quarter')] : []),
-    ...(want('flow') ? [flow(), adminFlow()] : []),
+    ...(want('flow') ? [flow(), adminFlow(), opening()] : []),
   ]);
 } catch (err) {
   check(false, err.message);

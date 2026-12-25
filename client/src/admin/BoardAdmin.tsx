@@ -8,6 +8,7 @@ import { copy, Loading, Modal, Notice, Status, useConfirm } from '../components/
 import { api, ApiError, money, plural, usePoll } from '../lib.ts';
 import { Stat } from './Admin.tsx';
 import { BoardForm } from './BoardForm.tsx';
+import { Opening } from './Opening.tsx';
 
 export function BoardAdmin({ overview, reloadOverview }: { overview: Overview; reloadOverview: () => Promise<void> }) {
   const { id } = useParams();
@@ -67,7 +68,7 @@ export function BoardAdmin({ overview, reloadOverview }: { overview: Overview; r
         <p className="text-muted">{board.game.name}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={`btn ${board.visible ? '' : 'btn-go'}`} onClick={() => state({ visible: !board.visible }, board.visible ? 'Board hidden.' : 'Board published. Share the link below.')}>{board.visible ? 'Hide' : 'Publish'}</button>
+        <button className={`btn ${board.visible ? '' : 'btn-go'}`} onClick={() => state({ visible: !board.visible }, board.visible ? 'Board hidden.' : board.status === 'soon' ? 'Board published with a countdown. Claims open at the time you set.' : 'Board published. Share the link below.')}>{board.visible ? 'Hide' : 'Publish'}</button>
         {board.storedStatus === 'open' && <button className="btn" onClick={() => state({ status: 'locked' }, 'Board locked.')}>Lock</button>}
         {board.storedStatus === 'locked' && !board.numbers && <button className="btn" onClick={() => state({ status: 'open' }, 'Board unlocked.')}>Unlock</button>}
         {board.storedStatus !== 'archived' && <button className="btn" onClick={draw}>{board.numbers ? 'Redraw numbers' : 'Draw numbers'}</button>}
@@ -86,6 +87,9 @@ export function BoardAdmin({ overview, reloadOverview }: { overview: Overview; r
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {error && <Notice tone="bad">{error.message}</Notice>}
 
+      {board.storedStatus === 'open' && board.game.status === 'scheduled' && (
+        <Opening key={`${board.id}/${board.opensAt}`} board={board} onSave={(opensAt) => act('PUT', '/opening', { opensAt }, opensAt ? 'Opening time saved. The board is published with a countdown.' : 'The board is open for claims.')} />
+      )}
       <section className="card flex flex-wrap items-center gap-2 p-3">
         <input className="field min-w-0 flex-1 basis-60" readOnly value={url} aria-label="Share link" onFocus={(e) => e.target.select()} />
         <button className="btn" onClick={async () => setMessage({ text: (await copy(url)) ? 'Link copied.' : 'Select the link and copy it.' })}>Copy link</button>

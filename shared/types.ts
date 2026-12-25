@@ -4,7 +4,7 @@ export type Kind = 'standard' | 'reverse';
 export type GameStatus = 'scheduled' | 'live' | 'halftime' | 'final';
 export type BoardStatus = 'open' | 'locked' | 'archived';
 /** What people see: the stored status combined with the game's progress. */
-export type DisplayStatus = 'open' | 'full' | 'locked' | 'live' | 'final' | 'archived';
+export type DisplayStatus = 'soon' | 'open' | 'full' | 'locked' | 'live' | 'final' | 'archived';
 export type NumberMode = 'single' | 'quarter';
 export type PayoutType = 'fixed' | 'percent';
 
@@ -37,6 +37,8 @@ export interface Winner extends Cell {
 export interface BoardSummary {
   id: number; slug: string; name: string; priceCents: number; status: DisplayStatus;
   storedStatus: BoardStatus; visible: boolean; claimed: number; paid: number; game: Game;
+  /** Claims are refused before this moment. Null means no wait. */
+  opensAt: string | null;
 }
 export interface BoardParticipant { id: number; name: string; initials: string }
 export interface BoardDetail extends BoardSummary {

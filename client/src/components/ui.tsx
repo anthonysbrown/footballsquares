@@ -15,7 +15,7 @@ export function Logo({ team, className = 'size-10' }: { team: Team; className?: 
 }
 
 const TONE: Record<DisplayStatus, string> = {
-  open: 'border-chalk/50 text-chalk', full: 'border-line text-muted', locked: 'border-line text-muted',
+  soon: 'border-flag text-flag', open: 'border-chalk/50 text-chalk', full: 'border-line text-muted', locked: 'border-line text-muted',
   live: 'border-flag bg-flag text-pit', final: 'border-line text-muted', archived: 'border-line text-muted',
 };
 export const Status = ({ status }: { status: DisplayStatus }) => (

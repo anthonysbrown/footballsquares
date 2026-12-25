@@ -8,20 +8,24 @@ import type { Db } from './db.ts';
 import { HttpError } from './http.ts';
 import { loadGames } from './games.ts';
 
-function displayStatus(stored: string, claimed: number, game: Game): DisplayStatus {
+const notOpenYet = (opensAt: Date | null) => !!opensAt && opensAt.getTime() > Date.now();
+
+function displayStatus(stored: string, claimed: number, game: Game, opensAt: Date | null): DisplayStatus {
   if (stored === 'archived') return 'archived';
   if (game.status === 'final') return 'final';
   if (game.status !== 'scheduled') return 'live';
   if (stored === 'locked') return 'locked';
-  return claimed >= 100 ? 'full' : 'open';
+  if (claimed >= 100) return 'full';
+  return notOpenYet(opensAt) ? 'soon' : 'open';
 }
 
-function closedReason(stored: string, claimed: number, game: Game): string | null {
+function closedReason(stored: string, claimed: number, game: Game, opensAt: Date | null): string | null {
   if (stored === 'archived') return 'This board is finished.';
   if (game.status !== 'scheduled') return 'The game has started, so this board is closed.';
   if (stored === 'locked') return 'This board is locked.';
   if (game.kickoffAt && Date.parse(game.kickoffAt) <= Date.now()) return 'Kickoff has passed, so this board is closed.';
   if (claimed >= 100) return 'Every square is taken.';
+  if (notOpenYet(opensAt)) return 'This board is not open for claims yet.';
   return null;
 }
 
@@ -37,7 +41,8 @@ export async function listBoards(db: Db, admin: boolean): Promise<BoardSummary[]
 
 const summary = (r: any, game: Game, admin: boolean): BoardSummary => ({
   id: r.id, slug: r.slug, name: r.name, priceCents: r.price_cents, storedStatus: r.status, visible: r.visible,
-  status: displayStatus(r.status, r.claimed, game), claimed: r.claimed, paid: admin ? r.paid : 0, game,
+  status: displayStatus(r.status, r.claimed, game, r.opens_at), claimed: r.claimed, paid: admin ? r.paid : 0, game,
+  opensAt: r.opens_at?.toISOString() ?? null,
 });
 
 export async function loadNumbers(db: Db, boardId: number): Promise<Numbers | null> {
@@ -85,7 +90,7 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
       leading = { ...cell, period, name: participants.find((p) => p.id === owner)?.name ?? null };
     }
   }
-  const reason = closedReason(b.status, b.claimed, game) ?? (b.visible ? null : 'This board is not published yet, so nobody can claim squares.');
+  const reason = closedReason(b.status, b.claimed, game, b.opens_at) ?? (b.visible ? null : 'This board is not published yet, so nobody can claim squares.');
   return {
     ...summary(b, game, admin),
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,
@@ -199,7 +204,7 @@ export async function claimSquares(c: Db, slug: string, name: string, cells: Cel
   const { rows: [b] } = await c.query('SELECT * FROM boards WHERE slug=$1 AND visible FOR UPDATE', [slug]);
   if (!b) throw new HttpError(404, 'That board was not found.');
   const game = (await loadGames(c, [b.game_id])).get(b.game_id)!;
-  const reason = closedReason(b.status, 0, game);
+  const reason = closedReason(b.status, 0, game, b.opens_at);
   if (reason) throw new HttpError(409, reason, { closed: true });
   await assignSquares(c, b.id, name, cells);
 }

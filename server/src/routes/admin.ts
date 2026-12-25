@@ -121,14 +121,32 @@ adminRoutes.patch('/boards/:id/state', async (req, res) => {
   res.json(await adminBoard(boardId));
 });
 
+/** Sets when claims open and publishes the board, so people can see the countdown. Null opens it now. */
+adminRoutes.put('/boards/:id/opening', async (req, res) => {
+  const boardId = id(req.params.id);
+  const { opensAt } = z.object({ opensAt: z.iso.datetime().nullable() }).parse(req.body);
+  await tx(async (c) => {
+    const b = await lockBoard(c, boardId);
+    if (b.status !== 'open') throw new HttpError(409, 'Unlock this board before setting when it opens.');
+    if (opensAt) {
+      const at = Date.parse(opensAt);
+      if (at <= Date.now()) throw new HttpError(400, 'That time has already passed. Pick a later one, or open the board now.');
+      const { rows: [g] } = await c.query('SELECT kickoff_at FROM games WHERE id=$1', [b.game_id]);
+      if (g.kickoff_at && at >= g.kickoff_at.getTime()) throw new HttpError(400, 'That is after kickoff, when boards close. Pick an earlier time.');
+    }
+    await c.query('UPDATE boards SET opens_at=$2, visible=true WHERE id=$1', [boardId, opensAt]);
+  });
+  res.json(await adminBoard(boardId));
+});
+
 adminRoutes.post('/boards/:id/duplicate', async (req, res) => {
   const from = id(req.params.id);
   const newId = await tx(async (c) => {
     const old = await lockBoard(c, from);
     const name = `${old.name} (copy)`.slice(0, 80);
     const { rows: [r] } = await c.query(
-      `INSERT INTO boards (slug, game_id, name, price_cents, number_mode, payout_type, reverse_enabled, notes)
-       SELECT $2, game_id, $3, price_cents, number_mode, payout_type, reverse_enabled, notes FROM boards WHERE id=$1 RETURNING id`,
+      `INSERT INTO boards (slug, game_id, name, price_cents, number_mode, payout_type, reverse_enabled, notes, opens_at)
+       SELECT $2, game_id, $3, price_cents, number_mode, payout_type, reverse_enabled, notes, opens_at FROM boards WHERE id=$1 RETURNING id`,
       [from, makeSlug(name), name]);
     await c.query('INSERT INTO payouts SELECT $2, period, kind, value FROM payouts WHERE board_id=$1', [from, r.id]);
     return r.id;

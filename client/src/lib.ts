@@ -5,6 +5,10 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public data: any = {}) { super(message); }
 }
 
+// How far the server's clock is ahead of this device's, from the Date header of the last response.
+let clockOffset = 0;
+export const serverNow = () => Date.now() + clockOffset;
+
 async function request(method: string, path: string, body?: unknown): Promise<string> {
   let res: Response;
   try {
@@ -14,6 +18,8 @@ async function request(method: string, path: string, body?: unknown): Promise<st
   } catch {
     throw new ApiError(0, 'No connection. Check your internet and try again.');
   }
+  const date = Date.parse(res.headers.get('date') ?? '');
+  if (date) clockOffset = Math.abs(date - Date.now()) < 2000 ? 0 : date - Date.now(); // the header only has whole seconds
   const text = await res.text();
   if (res.ok) return text;
   let data: any = {};
@@ -90,8 +96,24 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' :
 export const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Date to be set';
 
+export const whenZoned = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+
+/** ISO time to the value a datetime-local input expects, in this device's time zone. */
+export const localInput = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
+/** Shortens a polling delay so the page refreshes itself the moment a board opens. */
+export const untilOpening = (opensAt: (string | null)[], delay: number) => {
+  const waits = opensAt.flatMap((t) => (t && Date.parse(t) > serverNow() - 5000 ? [Date.parse(t) - serverNow() + 150] : []));
+  return Math.max(500, Math.min(delay, ...waits));
+};
+
 export const STATUS_LABEL: Record<DisplayStatus, string> = {
-  open: 'Open', full: 'Full', locked: 'Locked', live: 'Live', final: 'Final', archived: 'Archived',
+  soon: 'Opens soon', open: 'Open', full: 'Full', locked: 'Locked', live: 'Live', final: 'Final', archived: 'Archived',
 };
 
 export function gameClock(g: Game): string {

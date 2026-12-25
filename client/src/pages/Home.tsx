@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 import type { BoardSummary } from '../../../shared/types.ts';
 import { Loading, Logo, Progress, Status } from '../components/ui.tsx';
-import { gameClock, gameColors, money, usePoll, when } from '../lib.ts';
+import { gameClock, gameColors, money, untilOpening, usePoll, when, whenZoned } from '../lib.ts';
 
 function BoardCard({ board }: { board: BoardSummary }) {
   const { game, claimed } = board;
@@ -19,6 +19,7 @@ function BoardCard({ board }: { board: BoardSummary }) {
         </p>
         <p className="text-sm text-muted">{when(game.kickoffAt)}</p>
       </div>
+      {board.status === 'soon' && <p className="font-semibold text-flag">Opens {whenZoned(board.opensAt!)}</p>}
       <div className="mt-auto">
         <p className="mb-1.5 text-sm">{claimed >= 100 ? 'All 100 squares taken' : `${100 - claimed} of 100 squares left`}</p>
         <Progress value={claimed} label="Squares claimed" />
@@ -31,7 +32,7 @@ function BoardCard({ board }: { board: BoardSummary }) {
 }
 
 export function Home() {
-  const { data, error } = usePoll<{ siteName: string; boards: BoardSummary[] }>('/boards', (d) => (d?.boards.some((b) => b.status === 'live') ? 10_000 : 20_000));
+  const { data, error } = usePoll<{ siteName: string; boards: BoardSummary[] }>('/boards', (d) => untilOpening(d?.boards.map((b) => b.opensAt) ?? [], d?.boards.some((b) => b.status === 'live') ? 10_000 : 20_000));
   useEffect(() => { if (data) document.title = data.siteName; }, [data]);
   if (!data) return <Loading error={error?.message} />;
   const byGame = new Map<number, BoardSummary[]>();

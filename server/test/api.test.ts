@@ -121,6 +121,32 @@ describe('unpublished boards', () => {
   });
 });
 
+describe('opening times', () => {
+  const sq = [{ row: 0, col: 0 }];
+  it('publishes with a countdown, refuses early claims, and opens by itself', async () => {
+    const { data } = await call('POST', '/api/admin/boards', boardBody(game.id));
+    const { id, slug } = data.board;
+    const opensAt = new Date(Date.now() + 1500).toISOString();
+    expect((await call('PUT', `/api/admin/boards/${id}/opening`, { opensAt })).status).toBe(200);
+    expect((await call('GET', `/api/boards/${slug}`, undefined, false)).data).toMatchObject({ status: 'soon', claimable: false, opensAt });
+    expect((await claim(slug, 'Early', sq)).status).toBe(409);
+    await new Promise((r) => setTimeout(r, 1600));
+    expect((await call('GET', `/api/boards/${slug}`, undefined, false)).data).toMatchObject({ status: 'open', claimable: true });
+    expect((await claim(slug, 'On time', sq)).status).toBe(201);
+  });
+  it('can be opened early, and rejects times that make no sense', async () => {
+    const b = await makeBoard();
+    const set = (ms: number | null) => call('PUT', `/api/admin/boards/${b.id}/opening`, { opensAt: ms === null ? null : new Date(Date.now() + ms).toISOString() });
+    expect((await set(-60_000)).data.error).toMatch(/already passed/);
+    expect((await set(2 * 86400_000)).data.error).toMatch(/after kickoff/);
+    expect((await set(3600_000)).status).toBe(200);
+    expect((await claim(b.slug, 'Ann', sq)).status).toBe(409);
+    expect((await set(null)).status).toBe(200);
+    expect((await claim(b.slug, 'Ann', sq)).status).toBe(201);
+    expect((await call('PUT', `/api/admin/boards/${b.id}/opening`, { opensAt: null }, false)).status).toBe(401);
+  });
+});
+
 describe('numbers', () => {
   it('draws a full set per axis, locks the board, and blocks unlocking until cleared', async () => {
     const b = await makeBoard();

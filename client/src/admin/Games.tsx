@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Game, GameStatus, Overview, Score, Team } from '../../../shared/types.ts';
 import { Logo, Modal, Notice, useConfirm } from '../components/ui.tsx';
-import { api, ApiError, gameClock, plural, when } from '../lib.ts';
+import { api, ApiError, gameClock, localInput, plural, when } from '../lib.ts';
 
 export function Games({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
   const [editing, setEditing] = useState<Game | 'new' | null>(null);
@@ -123,7 +123,6 @@ function ScoreForm({ game, onSaved }: { game: Game; onSaved: () => Promise<void>
   );
 }
 
-const localInput = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 function GameDialog({ game, teams, onClose, onSaved }: { game: Game | null; teams: Team[]; onClose: () => void; onSaved: () => void }) {
   const pick = (abbr: string) => teams.find((t) => t.abbr === abbr)?.id ?? teams[0]?.id;
