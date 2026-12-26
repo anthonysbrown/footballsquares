@@ -5,7 +5,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public data: any = {}) { super(message); }
 }
 
-// How far the server's clock is ahead of this device's, from the Date header of the last response.
+// How far the server's clock is ahead of this device's, from the last response.
 let clockOffset = 0;
 export const serverNow = () => Date.now() + clockOffset;
 
@@ -18,8 +18,8 @@ async function request(method: string, path: string, body?: unknown): Promise<st
   } catch {
     throw new ApiError(0, 'No connection. Check your internet and try again.');
   }
-  const date = Date.parse(res.headers.get('date') ?? '');
-  if (date) clockOffset = Math.abs(date - Date.now()) < 2000 ? 0 : date - Date.now(); // the header only has whole seconds
+  const time = Number(res.headers.get('x-server-time'));
+  if (time) clockOffset = time - Date.now();
   const text = await res.text();
   if (res.ok) return text;
   let data: any = {};

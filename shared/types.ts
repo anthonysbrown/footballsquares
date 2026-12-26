@@ -51,7 +51,7 @@ export interface BoardDetail extends BoardSummary {
   winners: Winner[];
   leading: (Cell & { period: Period; name: string | null }) | null;
   paymentNote: string;
-  /** Venmo username to pay, or null when the button is off. */
+  /** Venmo username to pay, or null when there is nothing to pay: switched off, free, fully paid, or the game has started. */
   venmo: string | null;
   /** Number to text about paying cash, like +15551234567, or null when not offered. */
   cashPhone: string | null;

@@ -91,13 +91,15 @@ export async function loadBoard(db: Db, key: { slug: string } | { id: number }, 
       leading = { ...cell, period, name: participants.find((p) => p.id === owner)?.name ?? null };
     }
   }
+  // Payment buttons go away once the board is sold out and fully paid, or the game has started.
+  const started = game.status !== 'scheduled' || (!!game.kickoffAt && Date.parse(game.kickoffAt) <= Date.now());
+  const payable = b.price_cents > 0 && !started && b.paid < 100;
   const reason = closedReason(b.status, b.claimed, game, b.opens_at) ?? (b.visible ? null : 'This board is not published yet, so nobody can claim squares.');
   return {
     ...summary(b, game, admin),
     numberMode: b.number_mode, payoutType: b.payout_type, reverseEnabled: b.reverse_enabled, notes: b.notes,
     claimable: !reason, closedReason: reason,
-    squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '', venmo: b.price_cents > 0 ? b.venmo || null : null,
-    cashPhone: b.price_cents > 0 ? b.cash_phone || null : null,
+    squares, participants, numbers, payouts, winners, leading, paymentNote: b.payment_note ?? '', venmo: payable ? b.venmo || null : null, cashPhone: payable ? b.cash_phone || null : null,
   };
 }
 

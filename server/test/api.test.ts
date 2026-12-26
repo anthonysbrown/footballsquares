@@ -307,6 +307,24 @@ describe('administration', () => {
     expect(await venmo(paid)).toBeNull();
     expect((await call('GET', '/api/admin/overview')).data.settings).toMatchObject({ venmoEnabled: false, venmoUsername: 'Anna-Smith' });
   });
+  it('drops the payment buttons once a board is sold out and paid, or the game starts', async () => {
+    await call('PUT', '/api/admin/settings', { siteName: 'Squares', paymentNote: '', venmoEnabled: true, venmoUsername: 'Anna-Smith', cashPhone: '555-123-4567' });
+    const [full, other] = [await makeBoard(), await makeBoard()];
+    const pay = async (b: BoardDetail) => { const { venmo, cashPhone } = (await call('GET', `/api/boards/${b.slug}`, undefined, false)).data; return [!!venmo, !!cashPhone]; };
+    await claim(full.slug, 'Ann', allCells.slice(0, 99));
+    const pid = (await call('GET', `/api/admin/boards/${full.id}`)).data.people[0].id;
+    await call('PATCH', `/api/admin/boards/${full.id}/people/${pid}`, { paid: true });
+    expect(await pay(full)).toEqual([true, true]); // all paid, but one square is still for sale
+    await claim(full.slug, 'Ann', allCells.slice(99));
+    expect(await pay(full)).toEqual([true, true]); // sold out, but one square is unpaid
+    await call('PATCH', `/api/admin/boards/${full.id}/people/${pid}`, { paid: true });
+    expect(await pay(full)).toEqual([false, false]);
+    expect(await pay(other)).toEqual([true, true]);
+    await pool.query("UPDATE games SET kickoff_at = now() - interval '1 minute'");
+    expect(await pay(other)).toEqual([false, false]);
+    await pool.query("UPDATE games SET kickoff_at = NULL, status = 'live'");
+    expect(await pay(other)).toEqual([false, false]);
+  });
   it('refuses percentages over 100', async () => {
     expect((await call('POST', '/api/admin/boards', boardBody(game.id, { payouts: [{ period: 'q1', kind: 'standard', value: 10001 }] }))).status).toBe(400);
   });

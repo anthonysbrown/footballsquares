@@ -25,6 +25,8 @@ export function createApp() {
     }
   });
 
+  // Exact time for countdowns: the standard Date header only has whole seconds.
+  app.use('/api', (_req, res, next) => { res.setHeader('X-Server-Time', Date.now()); next(); });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });
   app.get('/api/admin/session', async (req, res) => { res.json({ admin: await isAdmin(req) }); });
   app.post('/api/admin/login', login);
